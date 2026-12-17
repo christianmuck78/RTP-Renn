@@ -609,6 +609,12 @@ function windPlan(st) {
   for (const s of WIND_SECTIONS) { const k1 = Math.min(total, km + s); if (k1 - k0 >= 0.5) sections.push({ k0, k1, n: s }); k0 = k1; if (k1 >= total) break; }
   return { samples, sections };
 }
+// Mehrleistung durch Wind bei gleichem Tempo in der Ebene (Anteil, 0,18 = 18 % mehr).
+// Luftwiderstand mit CdA 0,45 m² (Langstrecke mit Taschen; passt zu ca. 18 kJ/km im Verbrauchsmodell) und 1,2 kg/m³, Rollwiderstand 0,005; head = Wind von vorne in km/h (negativ = von hinten).
+const windP = (v, w, m) => { const va = (v + w) / 3.6; return (0.5 * 1.2 * 0.45 * va * Math.abs(va) + 0.005 * m * 9.81) * v / 3.6; };
+function windPower(head, v = 25, m = 97) { return windP(v, head, m) / windP(v, 0, m) - 1; }
+// Tempo bei gleicher Leistung wie ohne Wind (km/h)
+function windSpeed(head, v = 25, m = 97) { const P0 = windP(v, 0, m); let lo = 1, hi = 80; for (let i = 0; i < 40; i++) { const x = (lo + hi) / 2; if (windP(x, head, m) < P0) lo = x; else hi = x; } return lo; }
 // wx[i] = { v, dir, g } (km/h, Grad woher, Böen km/h) passend zu plan.samples[i]
 function windAnswer(st, plan, wx, note = '') {
   const { km } = st, total = DATA.total;
@@ -632,15 +638,24 @@ function windAnswer(st, plan, wx, note = '') {
     else if (ang <= 150) kind = `Schräg von hinten ${side}`;
     else kind = 'Rückenwind';
     const t0 = plan.samples[idx[0]].t, t1 = plan.samples[idx[n - 1]].t;
+    // Tempo im Abschnitt aus dem Plan (ohne Schlafstopp dazwischen), sonst 25 km/h
+    // Tempo in der Ebene: Plan rechnet mit km + 0,023 × hm, also Höhenmeter herausrechnen
+    let spd = (eff(sec.k1) - eff(sec.k0)) / Math.max(1e-6, (t1 - t0) / H);
+    if (!(spd >= 12 && spd <= 40) || PLAN.stops.some(x => x.km > sec.k0 + 0.5 && x.km < sec.k1 - 0.5)) spd = 25;
+    const pw = Math.round(windPower(head, spd, st.mass || 97) * 100);
+    const vs = Math.round(windSpeed(head, spd, st.mass || 97));
+    const pTxt = pw >= 3 ? ` Für ${Math.round(spd)} km/h in der Ebene etwa ${pw} % mehr Leistung; mit gleicher Leistung etwa ${vs} km/h.` : pw <= -3 ? ` Für ${Math.round(spd)} km/h in der Ebene etwa ${-pw} % weniger Leistung; mit gleicher Leistung etwa ${vs} km/h.` : ' Kaum Einfluss auf die Leistung.';
+    const pSay = pw >= 3 ? ` Etwa ${pw} Prozent mehr Leistung.` : pw <= -3 ? ` Etwa ${-pw} Prozent weniger Leistung.` : '';
     const label = si === 0 ? `Nächste ${kmi(sec.k1 - sec.k0)} km` : `km ${kmi(sec.k0)}–${kmi(sec.k1)}`;
     const vTxt = `${Math.round(v)} km/h aus ${from}${g >= v + 10 ? `, Böen bis ${Math.round(g)} km/h` : ''}`;
     const hTxt = v >= 8 && Math.abs(head) >= 5 && !/^(Gegen|Rücken)/.test(kind) ? (head > 0 ? `, davon etwa ${Math.round(head)} km/h von vorne` : `, davon etwa ${Math.round(-head)} km/h von hinten`) : '';
-    lines.push(`${label} (bis km ${kmi(sec.k1)}, ${fmtClock(t0)}–${fmtClock(t1)}): ${kind}, ${vTxt}${hTxt}.`);
-    says.push(`${si === 0 ? `Die nächsten ${kmi(sec.k1 - sec.k0)} Kilometer` : `Bis Kilometer ${kmi(sec.k1)}`}: ${kind}, ${Math.round(v)} km/h aus ${from}${g >= v + 10 ? `, Böen bis ${Math.round(g)}` : ''}.`);
-    if (!big) big = v < 8 ? 'Kaum Wind' : `${kind.split(',')[0].replace('Wechselnder Wind', 'Wechselnd')} ${Math.round(v)} km/h`;
+    lines.push(`${label} (bis km ${kmi(sec.k1)}, ${fmtClock(t0)}–${fmtClock(t1)}): ${kind}, ${vTxt}${hTxt}.${pTxt}`);
+    says.push(`${si === 0 ? `Die nächsten ${kmi(sec.k1 - sec.k0)} Kilometer` : `Bis Kilometer ${kmi(sec.k1)}`}: ${kind}, ${Math.round(v)} km/h aus ${from}${g >= v + 10 ? `, Böen bis ${Math.round(g)}` : ''}.${pSay}`);
+    if (!big) big = (v < 8 ? 'Kaum Wind' : `${kind.split(',')[0].replace('Wechselnder Wind', 'Wechselnd')} ${Math.round(v)} km/h`) + (Math.abs(pw) >= 3 ? ` · ${pw > 0 ? '+' : '−'}${Math.abs(pw)} %` : '');
   });
   if (!lines.length) { const l = 'Für diese Zeit gibt es keine Vorhersage.'; return { title: 'Wind auf der Strecke', big: '–', lines: [l], speak: l }; }
   if (plan.sections[plan.sections.length - 1].k1 >= total - 0.01 && total - km < WIND_SECTIONS[WIND_SECTIONS.length - 1]) lines.push('Danach ist das Ziel erreicht.');
+  lines.push('Leistung: in der Ebene gerechnet, Tempo nach Plan (Luft- und Rollwiderstand, typische Langstrecken-Haltung). Bergauf ist der Anteil kleiner.');
   if (note) lines.push(note);
   return { title: 'Wind auf der Strecke', big, lines, speak: says.join(' ') };
 }
