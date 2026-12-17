@@ -1164,11 +1164,12 @@ function vpEta(km) {
 // und für alle Streckenteile bis 50 km um den Kartenmittelpunkt. Zwischenspeicher 3 Tage auf dem Handy.
 const VP_MAX = 300, BLK = 20; // 20 Punkte à 0,25 km = 5 km
 const NB = Math.ceil((N - 1) / BLK);
-const OVP = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const OVP = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+let ovpBest = 0; // zuletzt funktionierender Server zuerst
 const VPKEY = 'rtp-renn-vp-cache';
 let vpCache = {}; try { vpCache = JSON.parse(localStorage.getItem(VPKEY) || '{}'); } catch (e) {}
 const vpCacheOk = b => vpCache[b] && Date.now() - vpCache[b].t < 3 * 24 * H;
-let vpBusy = false, vpErr = '', vpWant = null;
+let vpBusy = false, vpErr = '', vpWant = null, vpRetry = null;
 function vpCat(t) {
   const a = t.amenity, s = t.shop;
   if (a === 'drinking_water' || a === 'water_point') return 0;
@@ -1193,13 +1194,14 @@ async function vpFetch(blocks) {
   const st = blocks.map(vpBox).map(b => `nwr${b}[amenity~"^(drinking_water|water_point|fast_food|restaurant|pub|biergarten|food_court|fuel|cafe|grave_yard)$"];nwr${b}[shop~"^(bakery|pastry|butcher|supermarket|convenience|general)$"];node${b}[man_made=water_tap];node${b}[natural=spring][drinking_water=yes];way${b}[landuse=cemetery];`);
   const q = `[out:json][timeout:60];(${st.join('')});out center tags;`;
   let last;
-  for (const url of OVP) {
-    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
+  for (let k = 0; k < OVP.length; k++) {
+    const n = (ovpBest + k) % OVP.length, url = OVP[n];
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 60000);
     try {
       const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
       clearTimeout(to);
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return (await r.json()).elements;
+      const j = await r.json(); ovpBest = n; return j.elements;
     } catch (e) { clearTimeout(to); last = e; }
   }
   throw last || new Error('Overpass');
@@ -1252,8 +1254,8 @@ async function vpLoad() {
   if (!navigator.onLine) { vpErr = 'Kein Netz: Orte werden geladen, sobald wieder Empfang da ist.'; if (!VP) vpBuild(); vpRender(); return; }
   vpBusy = true; vpErr = ''; vpNote();
   try {
-    for (let k = 0; k < miss.length; k += 15) {
-      const part = miss.slice(k, k + 15), els = await vpFetch(part);
+    for (let k = 0; k < miss.length; k += 8) {
+      const part = miss.slice(k, k + 8), els = await vpFetch(part);
       const got = [];
       els.forEach(e => { const t = e.tags || {}, c = vpCat(t); if (c < 0) return;
         const la = e.lat ?? (e.center && e.center.lat), lo = e.lon ?? (e.center && e.center.lon); if (la == null) return;
@@ -1270,7 +1272,8 @@ async function vpLoad() {
     Object.keys(vpCache).forEach(k => { if (old.has(vpCache[k].t)) delete vpCache[k]; });
     try { localStorage.setItem(VPKEY, JSON.stringify(vpCache)); } catch (e) { vpCache = {}; }
   } catch (e) {
-    vpErr = 'OpenStreetMap antwortet gerade nicht. „Neu laden“ tippen oder später nochmal.';
+    vpErr = Object.keys(vpCache).length ? 'Nicht alles geladen (OpenStreetMap überlastet), neuer Versuch gleich automatisch.' : 'OpenStreetMap antwortet gerade nicht, neuer Versuch gleich automatisch.';
+    if (!vpRetry) vpRetry = setTimeout(() => { vpRetry = null; vpLoad(); }, 30000);
   }
   vpBusy = false; vpNote(); if (!VP) { vpBuild(); vpRender(); }
   if (vpWant) { vpWant = false; vpLoad(); }
@@ -1366,7 +1369,7 @@ function vpInitMap() {
   loadLeaflet().then(() => {
     if (vpMap) return;
     vpMap = L.map('vpMap', { zoomControl: true, attributionControl: true, preferCanvas: false });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(vpMap);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>' }).addTo(vpMap);
     L.polyline(routePts(0, DATA.total), { color: '#d7193c', weight: 3, opacity: .55 }).addTo(vpMap);
     vpLayer = L.layerGroup().addTo(vpMap);
     vpMap.on('moveend', () => { vpMapUpdate(); clearTimeout(vpMT); vpMT = setTimeout(vpLoad, 600); });
