@@ -40,6 +40,10 @@ header{background:var(--road);color:var(--roadink);padding-top:max(14px,env(safe
 .stat .num{font-size:clamp(40px,11vw,56px)}
 #delta.late{color:#ff6b80}#delta.early{color:#7ee2a5}
 #stale{font-size:14px;color:#ffb3bf;min-height:0}
+.gpsrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:15px;color:#c9cdd1}
+#gpsBtn{background:#3a4046;color:#fff;font-weight:600;padding:0 18px;min-height:44px}
+#gpsBtn.on{background:#1f8f4e}
+#tempNow:empty{display:none}
 #prof{display:block;width:100%;height:118px;margin-top:8px}
 #banner{background:var(--red);color:#fff;font-size:15px;padding:8px 0}
 #banner:empty{display:none}
@@ -52,6 +56,7 @@ header{background:var(--road);color:var(--roadink);padding-top:max(14px,env(safe
       <div><div class="lab">Position</div><div class="num" id="kmBig">km –</div></div>
       <div><div class="lab">zum Plan</div><div class="num" id="delta">–</div></div>
     </div>
+    <div class="gpsrow"><button type="button" id="gpsBtn" hidden>GPS an</button><span id="gpsInfo"></span><span id="tempNow"></span></div>
     <div id="stale"></div>
     <svg id="prof" role="img" aria-label="Höhenprofil der Strecke mit Schlafstopps und aktueller Position"></svg>
   </div>
@@ -120,11 +125,11 @@ nav.tabs button[aria-selected=true]{background:var(--roadink);color:var(--road)}
 </style>
 <div class="wrap">
   <form class="ask" id="askForm" autocomplete="off">
-    <input id="q" type="text" enterkeyhint="send" placeholder="Fragen oder „km 812“ sagen …" aria-label="Frage oder Befehl">
+    <input id="q" type="text" enterkeyhint="send" placeholder="Frage oder „2 Gels“ sagen …" aria-label="Frage oder Befehl">
     <button type="button" id="mic" hidden aria-label="Spracheingabe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button type="submit" id="send" aria-label="Senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
   </form>
-  <p class="hint" id="micHint">Ins Feld tippen und die Diktier-Taste der Tastatur nutzen. Sag z. B. „Puffer“, „Schlafstopp“, „früher schlafen?“, „km 812“ oder „gegessen“.</p>
+  <p class="hint" id="micHint">Ins Feld tippen und die Diktier-Taste der Tastatur nutzen. Sag z. B. „Puffer“, „Schlafstopp“, „früher schlafen?“ oder „2 Gels“.</p>
 </div>
 
 <style>
@@ -170,19 +175,6 @@ nav.tabs button[aria-selected=true]{background:var(--roadink);color:var(--road)}
 #meal,.gps{font-size:15px;color:var(--soft);align-self:center}
 #gpsBtn.on{background:var(--ok);color:#fff}
 </style>
-<div class="wrap">
-  <section class="box">
-    <h2>Kilometer und Essen</h2>
-    <div class="kmrow">
-      <button type="button" data-step="-10">−10</button><button type="button" data-step="-1">−1</button>
-      <input id="kmIn" type="number" inputmode="decimal" min="0" max="1788" step="0.1" aria-label="Kilometer auf der Strecke">
-      <button type="button" data-step="1">+1</button><button type="button" data-step="10">+10</button>
-    </div>
-    <div class="row"><button type="button" class="main" id="setKm">km übernehmen</button></div>
-    <div class="row"><button type="button" id="gpsBtn">GPS an</button><span id="gpsInfo" class="gps"></span></div>
-    <p class="hint">Mit GPS setzt die App den Streckenkilometer selbst, solange sie offen ist. Ohne GPS den Kurs-Kilometer vom Garmin sagen oder eintippen. Ein älterer Stand ist für die Rechnung kein Problem: Die Abweichung zählt zum Zeitpunkt der Eingabe.</p>
-  </section>
-</div>
 
 </div>
 <div class="wrap" id="vRider" hidden>
@@ -225,7 +217,7 @@ nav.tabs button[aria-selected=true]{background:var(--roadink);color:var(--road)}
       <div class="row"><button type="button" id="packAdd">Eintrag hinzufügen</button><button type="button" id="packReset">Standardliste</button><button type="button" id="logClear">Einträge dieses Fahrers löschen</button></div>
     </div>
   </details>
-  <p class="hint" style="margin-top:14px">Verbrauch grob geschätzt: 18 kJ je km im Pair plus Hubarbeit (Gewicht + 13,5 kg Rad und Gepäck) für die gefahrenen Höhenmeter, 1 kcal je kJ, dazu der Grundumsatz während der Schlafstopps. Die Position kommt aus dem Reiter „Rennen“. Das Ziel für Kohlenhydrate richtet sich nach der Fahrzeit laut Plan.</p>
+  <p class="hint" style="margin-top:14px">Verbrauch geschätzt aus Christians langen Fahrten 2024–2026 (552 Stunden mit Leistung und Temperatur): je km 18,4 kJ bei 15 °C, pro Grad kälter 0,12 kJ mehr, je Höhenmeter 0,6 kJ (für Michael nach Gewicht umgerechnet), im Pair 8 % weniger auf den km-Anteil, 1,09 kcal je kJ, dazu der Grundumsatz in den Schlafstopps. Die Temperatur kommt unterwegs vom Wetterdienst am GPS-Standort, sonst gelten 12 °C. Jeder Eintrag merkt sich den Kilometer.</p>
 </div>
 
 <style>
@@ -241,6 +233,13 @@ details.box summary{font-weight:600;cursor:pointer;min-height:32px}
     <summary>Einstellungen und Testmodus</summary>
     <div class="set">
       <label><input type="checkbox" id="tts"> Antworten vorlesen</label>
+      <span class="hint" style="margin:0">Kilometer von Hand (für den Testmodus oder ohne GPS; per Sprache: „km 812“)</span>
+      <div class="kmrow">
+        <button type="button" data-step="-10">−10</button><button type="button" data-step="-1">−1</button>
+        <input id="kmIn" type="number" inputmode="decimal" min="0" max="1788" step="0.1" aria-label="Kilometer auf der Strecke">
+        <button type="button" data-step="1">+1</button><button type="button" data-step="10">+10</button>
+      </div>
+      <div class="row"><button type="button" class="main" id="setKm">km übernehmen</button></div>
       <label><input type="checkbox" id="wake"> Bildschirm anlassen (braucht mehr Akku)</label>
       <label><input type="checkbox" id="testOn"> Testmodus (Uhrzeit vorgeben)</label>
       <input type="datetime-local" id="testT" value="2027-05-23T19:30" aria-label="Testzeit">
@@ -633,14 +632,22 @@ function parseFood(text, pack) {
   return text.split(/,(?!\d)|\bund\b|\+|;/).map(x => parseFoodPart(x, pack)).filter(Boolean);
 }
 
-// Verbrauch (grob): mechanische Arbeit aus km und hm, ca. 1 kcal je kJ (Wirkungsgrad ~24 %),
-// dazu Grundumsatz während der Schlafstopps (1 kcal je kg und Stunde)
-const FLAT_KJ_PER_KM = 18; // im Pair mit Windschatten, aus Plan (~89 h Fahrzeit, ~175 W) und Strecke kalibriert
-const BIKE_GEAR_KG = 13.5;
-function burned(km, weight, now, arrivals = {}) {
+// Verbrauch, kalibriert an Christians langen Fahrten 2024–2026 (intervals.icu, 552 Stunden mit Leistung und Temperatur):
+// mechanische Arbeit kJ = (18,41 − 0,12 × (T − 15 °C)) je km + 0,595 kJ je hm (bei 97 kg Systemgewicht),
+// im Pair −8 % auf den km-Anteil (Windschatten), Umrechnung 1,087 kcal je kJ (Wirkungsgrad ~22 %, wie Coros/Garmin),
+// dazu Grundumsatz in den Schlafstopps (1 kcal je kg und Stunde).
+const KJ_KM = 18.41, KJ_KM_T = -0.12, KJ_HM = 0.595, PAIR = 0.92, KCAL_PER_KJ = 1.087, BIKE_GEAR_KG = 13.5, T_DEFAULT = 12;
+// temps: [{km, T}] Messungen unterwegs; dazwischen gilt die letzte Messung, davor T_DEFAULT
+function tempAt(km, temps) { let T = T_DEFAULT; for (const s of temps || []) { if (s.km <= km) T = s.T; else break; } return T; }
+function mechKJ(km, weight, temps) {
+  const ts = (temps || []).slice().sort((a, b) => a.km - b.km);
+  let flat = 0;
+  for (let k = 0; k < km; k += 1) flat += Math.min(1, km - k) * (KJ_KM + KJ_KM_T * (tempAt(k, ts) - 15));
+  return flat * PAIR + KJ_HM * ascAt(km) * (weight + BIKE_GEAR_KG) / 97;
+}
+function burned(km, weight, now, arrivals = {}, temps = []) {
   if (km == null || !weight) return 0;
-  const climbKJ = 0.00981 * (weight + BIKE_GEAR_KG) * ascAt(km);
-  let kcal = (FLAT_KJ_PER_KM * km + climbKJ) * 1.0;
+  let kcal = KCAL_PER_KJ * mechKJ(km, weight, temps);
   PLAN.stops.forEach((s, i) => {
     if (km > s.km + 2) kcal += weight * (s.dep - s.arr) / H;
     else if (Math.abs(km - s.km) <= 2 && arrivals[i] && now > arrivals[i]) kcal += weight * Math.min(now - arrivals[i], 10 * H) / H;
@@ -649,17 +656,17 @@ function burned(km, weight, now, arrivals = {}) {
 }
 const rideHours = km => 0.03827 * km + 0.000875 * ascAt(km); // Fahrzeit laut Plan (mit Zuschlag)
 
-function nutrition(rider, km, now, arrivals) {
+function nutrition(rider, km, now, arrivals, temps) {
   const log = rider.log || [];
   const ate = log.reduce((a, e) => a + (e.kcal || 0), 0), kh = log.reduce((a, e) => a + (e.kh || 0), 0);
   const hour = log.filter(e => now - e.t <= H && now >= e.t).reduce((a, e) => a + (e.kh || 0), 0);
-  const used = burned(km, rider.weight, now, arrivals);
+  const used = burned(km, rider.weight, now, arrivals, temps);
   const rh = km == null ? 0 : rideHours(km);
   const last = log.length ? Math.max(...log.map(e => e.t)) : null;
   return { ate, kh, hour, used, deficit: used - ate, rh, khTarget: [80 * rh, 90 * rh], last, unknown: log.filter(e => e.kcal == null).length };
 }
 
-if (typeof module !== 'undefined') module.exports = { PACK_DEFAULT, FOOD_DB, parseFood, parseFoodPart, burned, nutrition, rideHours };
+if (typeof module !== 'undefined') module.exports = { mechKJ, tempAt, PACK_DEFAULT, FOOD_DB, parseFood, parseFoodPart, burned, nutrition, rideHours };
 
 </script>
 <script>
@@ -752,7 +759,8 @@ function render() {
     el.textContent = Math.abs(d) < 5 * MIN ? 'im Plan' : (d > 0 ? '+' : '−') + hhmm(d) + ' h';
     el.classList.add(d > 5 * MIN ? 'late' : d < -5 * MIN ? 'early' : 'x'); }
   const age = S.kmT ? n - S.kmT : 0;
-  $('stale').textContent = S.km != null && age > 30 * MIN ? `km-Stand von ${fmtClock(S.kmT)}, vor ${dur(age)}. Neuen km sagen, damit Prognosen stimmen.` : '';
+  $('stale').textContent = S.km != null && age > 30 * MIN ? `Position von ${fmtClock(S.kmT)}, vor ${dur(age)}.` + (S.gps ? ' GPS wartet auf Empfang.' : ' GPS einschalten oder km sagen.') : '';
+  if (S.temps && S.temps.length) { const x = S.temps[S.temps.length - 1]; $('tempNow').textContent = `${Math.round(x.T)} °C um ${fmtClock(x.t)}`; }
   if (S.tab && S.tab !== 'race' && S.riders) renderRider();
   $('banner').textContent = S.test.on ? 'Testmodus: Uhrzeit ist vorgegeben' : '';
   drawProfile();
@@ -778,7 +786,7 @@ const RIDERS = { christian: 'Christian', michael: 'Michael' };
 S.riders = Object.assign({ christian: { weight: 83.5, log: [] }, michael: { weight: null, log: [] } }, S.riders || {});
 for (const k in RIDERS) { S.riders[k].log = S.riders[k].log || []; }
 S.pack = S.pack && S.pack.length ? S.pack : PACK_DEFAULT.map(x => ({ ...x }));
-S.tab = S.tab || 'race'; S.me = S.me || 'christian';
+S.tab = S.tab || 'race'; S.me = S.me || 'christian'; S.temps = S.temps || [];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const kc = n => Math.round(n).toLocaleString('de-DE');
 let pending = [];
@@ -796,10 +804,10 @@ document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('cl
 
 function addFood(rk, items) {
   const t = now();
-  items.forEach(it => S.riders[rk].log.push({ t, name: it.name, qty: it.qty, kcal: it.kcal, kh: it.kh, id: t + Math.random() }));
+  items.forEach(it => S.riders[rk].log.push({ t, km: S.km, name: it.name, qty: it.qty, kcal: it.kcal, kh: it.kh, id: t + Math.random() }));
   save(); renderRider();
 }
-function riderNut(rk) { return nutrition(S.riders[rk], S.km, now(), S.arrivals); }
+function riderNut(rk) { return nutrition(S.riders[rk], S.km, now(), S.arrivals, S.temps); }
 
 function renderRider() {
   const rk = S.me, r = S.riders[rk], n = riderNut(rk), t = now();
@@ -807,7 +815,7 @@ function renderRider() {
   $('weightLab').textContent = `Körpergewicht ${RIDERS[rk]} in kg`;
   if (document.activeElement !== $('weight')) $('weight').value = r.weight ?? '';
   if (!r.weight) { $('nBig').textContent = 'Gewicht fehlt'; $('nNote').textContent = 'Unten bei „Gewicht und Packliste“ eintragen, dann rechnet die App den Verbrauch.'; }
-  else if (S.km == null) { $('nBig').textContent = '–'; $('nNote').textContent = 'Im Reiter „Rennen“ den Kilometer setzen, dann rechnet die App den Verbrauch.'; }
+  else if (S.km == null) { $('nBig').textContent = '–'; $('nNote').textContent = 'Im Reiter „Rennen“ GPS einschalten, dann rechnet die App den Verbrauch.'; }
   else { $('nBig').textContent = n.deficit > 0 ? `−${kc(n.deficit)} kcal` : `+${kc(-n.deficit)} kcal`;
     $('nNote').textContent = (n.deficit > 0 ? 'Defizit' : 'Überschuss') + ` bis km ${kmi(S.km)}, grobe Schätzung` + (n.unknown ? `. ${n.unknown} Einträge ohne Kalorien zählen nicht mit.` : '.'); }
   $('nUsed').textContent = r.weight && S.km != null ? `≈ ${kc(n.used)} kcal` : '–';
@@ -820,7 +828,7 @@ function renderRider() {
   const cnt = {}; r.log.forEach(e => { if (t - e.t <= H) cnt[e.name] = (cnt[e.name] || 0) + (e.qty || 1); });
   $('packGrid').innerHTML = S.pack.map((p, i) => `<button type="button" data-i="${i}">${esc(p.name)}<small>${p.kh} g KH · ${p.kcal} kcal${cnt[p.name] ? ` · ${String(+cnt[p.name].toFixed(1)).replace('.', ',')}× in 1 h` : ''}</small></button>`).join('');
   const last = [...r.log].sort((a, b) => b.t - a.t).slice(0, 40);
-  $('logList').innerHTML = last.length ? last.map(e => `<li><span class="t">${fmtClock(e.t)}</span><span>${esc((e.qty && e.qty !== 1 ? String(+e.qty.toFixed(2)).replace('.', ',') + '× ' : '') + e.name)}</span><span class="v">${e.kcal == null ? '? kcal' : kc(e.kcal) + ' kcal'} · ${e.kh == null ? '?' : kc(e.kh)} g</span><button type="button" data-del="${e.id}" aria-label="Eintrag löschen">×</button></li>`).join('') : '<li><span></span><span class="t">Noch nichts eingetragen.</span></li>';
+  $('logList').innerHTML = last.length ? last.map(e => `<li><span class="t">${fmtClock(e.t)}${e.km != null ? `<br>km ${kmi(e.km)}` : ''}</span><span>${esc((e.qty && e.qty !== 1 ? String(+e.qty.toFixed(2)).replace('.', ',') + '× ' : '') + e.name)}</span><span class="v">${e.kcal == null ? '? kcal' : kc(e.kcal) + ' kcal'} · ${e.kh == null ? '?' : kc(e.kh)} g</span><button type="button" data-del="${e.id}" aria-label="Eintrag löschen">×</button></li>`).join('') : '<li><span></span><span class="t">Noch nichts eingetragen.</span></li>';
   $('packEdit').innerHTML = S.pack.map((p, i) => `<div class="pe"><input data-pe="${i}" data-f="name" value="${esc(p.name)}" aria-label="Name"><input data-pe="${i}" data-f="kh" type="number" inputmode="decimal" value="${p.kh}" aria-label="Kohlenhydrate"><input data-pe="${i}" data-f="kcal" type="number" inputmode="decimal" value="${p.kcal}" aria-label="Kalorien"><button type="button" data-pdel="${i}" aria-label="Eintrag entfernen">×</button></div>`).join('');
 }
 $('packGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = S.pack[+b.dataset.i];
@@ -891,14 +899,14 @@ $('testOn').checked = S.test.on;
 if (S.test.base) { const d = new Date(S.test.base); $('testT').value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
 const applyTest = () => { S.test = { on: $('testOn').checked, base: $('testT').value ? new Date($('testT').value).getTime() : null, at: Date.now() }; save(); render(); };
 $('testOn').addEventListener('change', applyTest); $('testRace').addEventListener('click', () => { $('testOn').checked = true; applyTest(); });
-$('reset').addEventListener('click', () => { S.km = null; S.kmT = null; S.log = []; S.arrivals = {}; S.lastMeal = null; save(); render(); $('ans').hidden = true; });
+$('reset').addEventListener('click', () => { S.km = null; S.kmT = null; S.log = []; S.arrivals = {}; S.temps = []; S.lastMeal = null; save(); render(); $('ans').hidden = true; });
 setInterval(render, 30000);
 render();
 
 // Spracheingabe (Browser)
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) {
-  const mic = $('mic'); mic.hidden = false; $('micHint').textContent = 'Mikrofon tippen und sprechen: „Puffer“, „Schlafstopp“, „früher schlafen?“, „km 812“, „gegessen“. Oder die Diktier-Taste der Tastatur nutzen.';
+  const mic = $('mic'); mic.hidden = false; $('micHint').textContent = 'Mikrofon tippen und sprechen: „Puffer“, „Schlafstopp“, „früher schlafen?“ oder was du gegessen hast, z. B. „2 Gels“. Oder die Diktier-Taste der Tastatur nutzen.';
   let rec = null;
   mic.addEventListener('click', () => {
     if (rec) { rec.stop(); return; }
@@ -936,7 +944,16 @@ function snap(lat, lon) {
   }
   return { km: best * STEP, d: dist(best) };
 }
-let watch = null, lastFix = 0;
+let watch = null, lastFix = 0, lastTemp = 0;
+// Temperatur am Standort (Open-Meteo, ohne Schlüssel), höchstens alle 20 Minuten, nur mit Netz
+async function fetchTemp(lat, lon) {
+  if (Date.now() - lastTemp < 20 * MIN || !navigator.onLine) return; lastTemp = Date.now();
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&current=temperature_2m`);
+    const j = await r.json(); const T = j && j.current && j.current.temperature_2m;
+    if (typeof T === 'number' && S.km != null) { S.temps = (S.temps || []).filter(x => x.km < S.km - 0.5); S.temps.push({ km: S.km, T, t: Date.now() }); S.temps = S.temps.slice(-400); save(); render(); }
+  } catch (e) { lastTemp = 0; }
+}
 function gpsOn(on) {
   S.gps = on; save(); $('gpsBtn').classList.toggle('on', on); $('gpsBtn').textContent = on ? 'GPS aus' : 'GPS an';
   if (watch != null) { navigator.geolocation.clearWatch(watch); watch = null; }
@@ -950,9 +967,11 @@ function gpsOn(on) {
     if (S.test.on) return; // im Testmodus nichts überschreiben
     const t = Date.now();
     if (t - lastFix > 60000 || S.km == null || Math.abs(s.km - S.km) > 2) { lastFix = t; setKm(s.km); }
+    fetchTemp(p.coords.latitude, p.coords.longitude);
   }, e => { $('gpsInfo').textContent = e.code === 1 ? 'GPS nicht erlaubt (Einstellungen des Handys)' : 'kein GPS-Empfang'; },
   { enableHighAccuracy: false, maximumAge: 30000, timeout: 60000 });
 }
+$('gpsBtn').hidden = false;
 $('gpsBtn').addEventListener('click', () => gpsOn(!S.gps));
 if (S.gps) gpsOn(true);
 
