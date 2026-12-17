@@ -9,11 +9,15 @@ Kategorien wie in der App: 0 Wasser, 1 Bäckerei, 2 Metzgerei, 3 Imbiss,
 4 Restaurant, 5 Tankstelle, 6 Supermarkt/Laden, 7 Café, 8 Friedhof.
 Die App rechnet km und Abstand zur Strecke selbst aus.
 Überlastete Server: geduldig abwechselnd und mit wachsenden Pausen neu versuchen.
+Fortsetzbar: "done" listet die fertigen Blöcke; nach TIME_BUDGET Sekunden wird der
+Zwischenstand gespeichert und das Skript endet mit Exit 3 (die Action startet sich neu).
+Mit --neu wird von vorn begonnen.
 """
 import json, math, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 BLK, GROUP, MAX = 20, 5, 300
+TIME_BUDGET = 95 * 60
 ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
@@ -68,7 +72,7 @@ def query(route, blocks, state):
         url = ENDPOINTS[(state["best"] + attempt) % len(ENDPOINTS)]
         try:
             req = urllib.request.Request(url, data=data, headers={"User-Agent": "rtp-renn-pois/1.0 (github.com/christianmuck78/RTP-Renn)"})
-            with urllib.request.urlopen(req, timeout=200) as r:
+            with urllib.request.urlopen(req, timeout=150) as r:
                 body = r.read()
             els = json.loads(body)["elements"]
             state["best"] = ENDPOINTS.index(url)
@@ -76,19 +80,37 @@ def query(route, blocks, state):
         except Exception as e:  # noqa
             print(f"    {url.split('/')[2]}: {str(e)[:80]}", file=sys.stderr, flush=True)
             time.sleep(min(120, 10 + 10 * attempt))
-    raise SystemExit("Overpass nach 20 Versuchen nicht erreichbar")
+    return None
 
 
 def main():
     route = load_route()
     n = len(route); nb = math.ceil((n - 1) / BLK)
     cl = math.cos(math.radians(sum(p[0] for p in route) / n))
-    state = {"best": 1}
-    out = {}
+    state = {"best": 0}
+    out, done = {}, set()
+    if "--neu" not in sys.argv:
+        try:
+            old = json.load(open("pois.json", encoding="utf-8"))
+            if old.get("blocks") == nb and "done" in old:
+                out = {e[0]: e for e in old["e"]}; done = set(old["done"])
+                print(f"setze fort: {len(done)} von {nb} Blöcken fertig", file=sys.stderr)
+        except FileNotFoundError:
+            pass
+    def save():
+        res = {"built": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "blocks": nb, "done": sorted(done), "e": sorted(out.values())}
+        with open("pois.json", "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
     t0 = time.time()
     for g in range(0, nb, GROUP):
         blocks = list(range(g, min(nb, g + GROUP)))
+        if all(b in done for b in blocks): continue
+        if time.time() - t0 > TIME_BUDGET:
+            save(); print(f"Zeit um: {len(done)} von {nb} Blöcken fertig, geht im nächsten Lauf weiter", file=sys.stderr)
+            sys.exit(3)
         els = query(route, blocks, state)
+        if els is None:
+            save(); print("Overpass nicht erreichbar, Zwischenstand gespeichert", file=sys.stderr); sys.exit(3)
         pts = route[max(0, g * BLK - BLK):min(n, (g + GROUP) * BLK + BLK + 1)]
         kept = 0
         for e in els:
@@ -102,10 +124,10 @@ def main():
             out[e["type"][0] + str(e["id"])] = [e["type"][0] + str(e["id"]), round(la, 5), round(lo, 5), c, name, oh]
             kept += 1
         print(f"km {g*5:>4}–{min(nb, g+GROUP)*5:<4} {len(els):4} Treffer, {kept:4} an der Strecke ({time.time()-t0:.0f} s)", file=sys.stderr, flush=True)
+        done.update(blocks)
+        if len(done) % 50 < GROUP: save()
         time.sleep(2)
-    res = {"built": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "blocks": nb, "e": sorted(out.values())}
-    with open("pois.json", "w", encoding="utf-8") as f:
-        json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
+    save()
     from collections import Counter
     print(len(out), "Orte", sorted(Counter(v[3] for v in out.values()).items()), file=sys.stderr)
 

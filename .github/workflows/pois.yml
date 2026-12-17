@@ -1,28 +1,55 @@
 name: Verpflegung vorab laden (OSM)
 
+# Holt alle Verpflegungs-Orte entlang der Route nach pois.json.
+# Fortsetzbar: endet ein Lauf vor dem Ziel (Zeit, Server überlastet), wird der
+# Zwischenstand gespeichert und der Lauf startet sich selbst neu (höchstens 8 Mal).
+# Nach einer Routenänderung von Hand mit "neu" = true starten.
+
 on:
   workflow_dispatch:
+    inputs:
+      neu:
+        description: "Von vorn beginnen (nach Routenänderung)"
+        type: boolean
+        default: false
+      runde:
+        description: "intern: Zähler der Fortsetzungen"
+        default: "1"
 
 permissions:
   contents: write
+  actions: write
 
 concurrency: pois
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python tools/build_pois.py
-      - name: pois.json speichern
+      - id: run
         run: |
+          set +e
+          python tools/build_pois.py ${{ inputs.neu && '--neu' || '' }}
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          [ $code -eq 0 ] || [ $code -eq 3 ]
+      - name: pois.json speichern
+        if: always()
+        run: |
+          [ -f pois.json ] || exit 0
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add pois.json
           git diff --cached --quiet && exit 0
-          git commit -m "pois.json neu aus OpenStreetMap"
+          git commit -m "pois.json aus OpenStreetMap (${{ steps.run.outputs.code == '0' && 'vollständig' || 'Zwischenstand' }})"
           for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
+      - name: weiterlaufen
+        if: steps.run.outputs.code == '3' && fromJSON(inputs.runde) < 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pois.yml -R ${{ github.repository }} -f neu=false -f runde=$(( ${{ inputs.runde }} + 1 ))
