@@ -1576,6 +1576,12 @@ function vpEta(km) {
 // und für alle Streckenteile bis 50 km um den Kartenmittelpunkt. Zwischenspeicher 3 Tage auf dem Handy.
 const VP_MAX = 300, BLK = 20; // 20 Punkte à 0,25 km = 5 km
 const NB = Math.ceil((N - 1) / BLK);
+// Adresse aus OSM-Tags: „Straße 12, 12345 Ort“ (so viel, wie da ist)
+function osmAddr(t) {
+  const st = [t['addr:street'] || t['addr:place'] || '', t['addr:housenumber'] || ''].join(' ').trim();
+  const town = [t['addr:postcode'] || '', t['addr:city'] || (t['addr:street'] ? t['addr:place'] || '' : '')].join(' ').trim();
+  return [st, town].filter(Boolean).join(', ');
+}
 const OVP = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 let ovpBest = 0; // zuletzt funktionierender Server zuerst
 const VPKEY = 'rtp-renn-vp-cache';
@@ -1628,7 +1634,7 @@ function vpBuild() {
   if (VPPRE) VPPRE.e.forEach(x => els.set(x[0], x));
   Object.values(vpCache).forEach(c => c.e.forEach(x => els.set(x[0], x)));
   const out = [], M = VP_MAX;
-  els.forEach(([id, la, lo, c, name, oh]) => {
+  els.forEach(([id, la, lo, c, name, oh, addr]) => {
     const cl = Math.cos(la * Math.PI / 180), y = la * 1e5, x = lo * 1e5, d = i => Math.hypot(LAT[i] - y, (LON[i] - x) * cl) * 1.112;
     const lim = M * 1.5 / 1.112;
     let cur = null; const runs = [];
@@ -1644,7 +1650,7 @@ function vpBuild() {
         const ay = LAT[j], ax = LON[j] * cl, vy = LAT[j + 1] - ay, vx = LON[j + 1] * cl - ax, L2 = vy * vy + vx * vx || 1;
         const f = Math.max(0, Math.min(1, ((y - ay) * vy + (x * cl - ax) * vx) / L2));
         best = Math.min(best, Math.hypot(ay + f * vy - y, ax + f * vx - x * cl) * 1.112); }
-      if (best <= M) out.push({ km: Math.round(r.i * STEP * 10) / 10, off: Math.round(best), c, lat: la, lon: lo, name, oh });
+      if (best <= M) out.push({ km: Math.round(r.i * STEP * 10) / 10, off: Math.round(best), c, lat: la, lon: lo, name, oh, addr: addr || '' });
     });
   });
   out.sort((a, b) => a.km - b.km || a.off - b.off);
@@ -1682,7 +1688,7 @@ async function vpLoad() {
       const got = [];
       els.forEach(e => { const t = e.tags || {}, c = vpCat(t); if (c < 0) return;
         const la = e.lat ?? (e.center && e.center.lat), lo = e.lon ?? (e.center && e.center.lon); if (la == null) return;
-        got.push([e.type[0] + e.id, la, lo, c, t.name || t.brand || t.operator || '', c === 0 && t.seasonal ? 'saisonal: ' + t.seasonal : (t.opening_hours || '')]); });
+        got.push([e.type[0] + e.id, la, lo, c, t.name || t.brand || t.operator || '', c === 0 && t.seasonal ? 'saisonal: ' + t.seasonal : (t.opening_hours || ''), osmAddr(t)]); });
       const t = Date.now();
       part.forEach(b => { vpCache[b] = { t, e: [] }; });
       // Orte beim ersten Block der Abfrage speichern; die Blöcke einer Abfrage werden nur gemeinsam gelöscht
@@ -1725,11 +1731,16 @@ function vpAheadList() {
   return vpFiltered().filter(p => p.km >= k0 && p.km <= k1);
 }
 const vpName = p => p.name || VPC[p.c][1];
-// Google-Maps-Ortskarte (Öffnungszeiten, Bewertungen). Android: geo-Link, die Maps-App sucht den Namen rund um die
-// Koordinaten des Ortes (nicht um den eigenen Standort). Sonst: Suche nach Name plus Koordinaten.
+// Google-Maps-Ortskarte (Öffnungszeiten, Bewertungen) so genau wie möglich:
+// - mit Namen: Name plus Adresse aus OSM (Straße, PLZ, Ort), ohne Adresse Name plus Koordinaten
+// - ohne Namen (z. B. Wasserstelle): Stecknadel genau auf der Koordinate statt einer Suche nach der Art
+// Android: geo-Link, die Maps-App sucht dann rund um den Ort statt um den eigenen Standort.
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
-const vpPlaceUrl = p => IS_ANDROID ? `geo:${p.lat},${p.lon}?q=${encodeURIComponent(vpName(p))}`
-  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${vpName(p)} ${p.lat},${p.lon}`)}`;
+function vpPlaceUrl(p) {
+  const ll = `${p.lat},${p.lon}`, q = p.name ? [p.name, p.addr].filter(Boolean).join(', ') : '';
+  if (IS_ANDROID) return q ? `geo:${ll}?z=18&q=${encodeURIComponent(q)}` : `geo:${ll}?q=${encodeURIComponent(`${ll}(${vpName(p)})`)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(!q ? ll : p.addr ? q : `${q} ${ll}`)}`;
+}
 const vpOffTxt = p => p.off < 25 ? 'direkt an der Strecke' : `${Math.round(p.off / 10) * 10} m neben der Strecke`;
 function vpStatus(p) {
   if (p.c === 0 || p.c === 8) return { open: null, txt: p.oh || '' };

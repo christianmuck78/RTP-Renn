@@ -4,7 +4,7 @@
 Liest die Route (lat/lon alle 0,25 km) aus index.html, fragt Overpass in
 Gruppen von 5 Kästen à 5 km Strecke (wie die App) und schreibt pois.json:
   {"built": "JJJJ-MM-TT", "blocks": <Anzahl 5-km-Blöcke>,
-   "e": [["n123", lat, lon, kategorie, name, opening_hours], ...]}
+   "e": [["n123", lat, lon, kategorie, name, opening_hours, adresse], ...]}
 Kategorien wie in der App: 0 Wasser, 1 Bäckerei, 2 Metzgerei, 3 Imbiss,
 4 Restaurant, 5 Tankstelle, 6 Supermarkt/Laden, 7 Café, 8 Friedhof.
 Die App rechnet km und Abstand zur Strecke selbst aus.
@@ -83,6 +83,13 @@ def query(route, blocks, state):
     return None
 
 
+def addr(t):
+    """Adresse aus OSM-Tags: „Straße 12, 12345 Ort“ (so viel, wie da ist), wie osmAddr in der App."""
+    st = f"{t.get('addr:street') or t.get('addr:place') or ''} {t.get('addr:housenumber', '')}".strip()
+    town = f"{t.get('addr:postcode', '')} {t.get('addr:city') or (t.get('addr:place', '') if t.get('addr:street') else '')}".strip()
+    return ", ".join(x for x in (st, town) if x)
+
+
 def main():
     route = load_route()
     n = len(route); nb = math.ceil((n - 1) / BLK)
@@ -121,7 +128,7 @@ def main():
             if not any(math.hypot((a - la) * 111195, (b - lo) * 111195 * cl) < MAX + 180 for a, b in pts): continue
             name = t.get("name") or t.get("brand") or t.get("operator") or ""
             oh = f"saisonal: {t['seasonal']}" if c == 0 and t.get("seasonal") else t.get("opening_hours", "")
-            out[e["type"][0] + str(e["id"])] = [e["type"][0] + str(e["id"]), round(la, 5), round(lo, 5), c, name, oh]
+            out[e["type"][0] + str(e["id"])] = [e["type"][0] + str(e["id"]), round(la, 5), round(lo, 5), c, name, oh, addr(t)]
             kept += 1
         print(f"km {g*5:>4}–{min(nb, g+GROUP)*5:<4} {len(els):4} Treffer, {kept:4} an der Strecke ({time.time()-t0:.0f} s)", file=sys.stderr, flush=True)
         done.update(blocks)
