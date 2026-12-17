@@ -385,7 +385,7 @@ const CLIMBS = (() => {
   for (let k = 1; k < N; k++) {
     if (ELE[k] > ELE[hi]) hi = k;
     if (ELE[hi] - ELE[k] > 40 || k === N - 1) { if (hi > lo) close(); lo = k; hi = k; }
-    else if (ELE[k] < ELE[lo] && hi === lo) { lo = k; hi = k; }
+    else if (ELE[k] < ELE[lo]) { lo = k; hi = k; } // tiefer als das Tal: kleiner Buckel davor zählt nicht, Anstieg beginnt hier neu
   }
   const named = DATA.climbs || [];
   const match = c => named.find(m => c.km0 < m.km1 && c.km1 > m.km0);
@@ -724,7 +724,9 @@ function speakable(x) {
     .replace(/(\d) hm\b/g, '$1 Höhenmeter').replace(/\bkm (\d)/g, 'Kilometer $1').replace(/(\d) km\b/g, '$1 Kilometer').replace(/(\d) W\b/g, '$1 Watt')
     .replace(/\bMo\. /g, 'Montag ').replace(/\bDi\. /g, 'Dienstag ').replace(/\bMi\. /g, 'Mittwoch ').replace(/\bDo\. /g, 'Donnerstag ').replace(/\bFr\. /g, 'Freitag ').replace(/\bSa\. /g, 'Samstag ').replace(/\bSo\. /g, 'Sonntag ')
     .replace(/(\d)\s?–\s?(\d)/g, '$1 bis $2').replace(/(\d) m\b/g, '$1 Meter').replace(/ · /g, ', ')
-    .replace(/(\d{1,2}):(\d{2})/g, (m, h, mi) => `${+h} Uhr${+mi ? ' ' + +mi : ''}`).replace(/−/g, 'minus ').replace(/Ø/g, 'im Schnitt ').replace(/~/g, 'etwa ')
+    .replace(/(\d{1,2}):(\d{2})(?: Uhr)?/g, (m, h, mi) => `${+h} Uhr${+mi ? ' ' + +mi : ''}`)
+    // Zahl am Satzende („… 25.“) nicht als Ordinalzahl vorlesen: Punkt wird zur Pause (Datum wie „22.05.“ bleibt)
+    .replace(/(\d+)\.(?=\s|$)/g, (m, n, off, s) => (/\d\.$/.test(s.slice(Math.max(0, off - 3), off)) ? m : n + ',')).replace(/−/g, 'minus ').replace(/Ø/g, 'im Schnitt ').replace(/~/g, 'etwa ')
     .replace(/\s*\(([^()]*)\)/g, ', $1,').replace(/,\s*([,.:;!?])/g, '$1').replace(/,\s*$/, '').replace(/\s{2,}/g, ' ');
 }
 
@@ -1046,7 +1048,10 @@ const say = async text => {
 };
 const hush = () => { try { speechSynthesis.cancel(); } catch (e) {} };
 
+// Uhrzeiten in Ansagen mit „Uhr“ (bei Spannen wie „14:30–16:30“ nur am Ende)
+const withUhr = s => (typeof s === 'string' ? s.replace(/(\d{1,2}:\d{2})(?!\d|\s?Uhr|\s?[–-]\s?\d)/g, '$1 Uhr') : s);
 function show(a) {
+  a = { ...a, lines: a.lines.map(withUhr), speak: withUhr(a.speak) };
   $('ans').hidden = false;
   $('ansT').textContent = a.title; $('ansBig').textContent = a.big;
   const box = $('ansL'); box.textContent = '';
