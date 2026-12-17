@@ -373,14 +373,14 @@ const interp = (arr, km) => {
 const ascAt = km => interp(ASC, km), eleAt = km => interp(ELE, km);
 const eff = km => km + K_HM * ascAt(km);
 
-// Anstiege: automatisch aus dem Höhenprofil (Tal -> Gipfel mit mind. 120 hm, 1,5 km, im Schnitt 3 %, wie im Ultracycling Buddy).
+// Anstiege: automatisch aus dem Höhenprofil (Tal -> Gipfel mit mind. 50 hm, 750 m, im Schnitt 3 %, wie im Ultracycling Buddy).
 // Die von Hand gepflegten Berge in DATA.climbs geben Namen und Hinweise; erkannte Anstiege, die sich mit einem davon überschneiden, übernehmen sie.
 const CLIMBS = (() => {
   const raw = [];
   let lo = 0, hi = 0;
   const close = () => {
     const gain = ELE[hi] - ELE[lo], len = (hi - lo) * STEP;
-    if (gain >= 120 && len >= 1.5 && gain / (len * 10) >= 3) raw.push({ km0: lo * STEP, km1: hi * STEP, hm: Math.round(gain), top: Math.round(ELE[hi]), grad: Math.round(gain / (len * 10) * 10) / 10 });
+    if (gain >= 50 && len >= 0.75 && gain / (len * 10) >= 3) raw.push({ km0: lo * STEP, km1: hi * STEP, hm: Math.round(gain), top: Math.round(ELE[hi]), grad: Math.round(gain / (len * 10) * 10) / 10 });
   };
   for (let k = 1; k < N; k++) {
     if (ELE[k] > ELE[hi]) hi = k;
@@ -570,7 +570,7 @@ function answer(q, st) {
 
   if (q === 'anstieg') {
     const c = CLIMBS.find(x => x.km1 > km);
-    if (!c) { const l = 'Keine großen Anstiege mehr bis ins Ziel.'; return { title: 'Nächster Anstieg', big: '–', lines: [l], speak: l }; }
+    if (!c) { const l = 'Keine Anstiege mehr bis ins Ziel.'; return { title: 'Nächster Anstieg', big: '–', lines: [l], speak: l }; }
     if (km >= c.km0) {
       const hm = ascAt(c.km1) - ascAt(km), e = eta(km, d, c.km1, 0, now);
       const l = `Ihr seid am ${c.name}. Noch ${kmf(c.km1 - km)} km und etwa ${hmf(hm)} hm bis oben (${c.top} m), oben etwa ${fmtClock(e)}. Max. 230 Watt.`;
@@ -772,7 +772,7 @@ function motivation(c) {
     if (nc && km >= nc.km0) { const left = Math.max(0, ascAt(nc.km1) - hmDone);
       add(90, `Noch ${hmf(left)} hm bis oben`, `Nur noch ${kmf(nc.km1 - km)} km und ${hmf(left)} hm bis oben${nc.name ? ` (${nc.name})` : ''}. Danach geht es wieder runter.`); }
     else if (!nc && rest > 10) add(82, 'Kein Berg mehr', 'Kein großer Anstieg mehr bis ins Ziel. Die Berge sind erledigt.');
-    else if (nc && nc.km0 - km > 40) add(48, 'Erst mal kein Berg', `Der nächste große Anstieg kommt erst in ${kmi(nc.km0 - km)} km.`);
+    else if (nc && nc.km0 - km > 40) add(48, 'Erst mal kein Berg', `Der nächste Anstieg kommt erst in ${kmi(nc.km0 - km)} km.`);
   }
   const k1 = Math.min(total, km + 20), up = ascAt(k1) - hmDone, down = Math.max(0, up - (eleAt(k1) - eleAt(km)));
   if (k1 - km >= 5 && down > up + 50 && up < 150) add(76, 'Es rollt bergab', `Die nächsten ${kmi(k1 - km)} km gehen eher bergab: ${hmf(down)} hm runter, nur ${hmf(up)} hm hoch.`);
