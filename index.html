@@ -1369,11 +1369,11 @@ function vpInitMap() {
   loadLeaflet().then(() => {
     if (vpMap) return;
     vpMap = L.map('vpMap', { zoomControl: true, attributionControl: true, preferCanvas: false });
+    if (POS) vpMap.setView([POS.lat, POS.lon], 14); else vpFitAhead(true);
     L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>' }).addTo(vpMap);
     L.polyline(routePts(0, DATA.total), { color: '#d7193c', weight: 3, opacity: .55 }).addTo(vpMap);
     vpLayer = L.layerGroup().addTo(vpMap);
-    vpMap.on('moveend', () => { vpMapUpdate(); clearTimeout(vpMT); vpMT = setTimeout(vpLoad, 600); });
-    if (POS) vpMap.setView([POS.lat, POS.lon], 14); else vpFitAhead(true);
+    vpMap.on('moveend', () => { setTimeout(() => vpMapUpdate(), 0); clearTimeout(vpMT); vpMT = setTimeout(vpLoad, 600); });
     vpShowMe(); vpMapUpdate();
   }).catch(() => { $('vpMapNote').textContent = 'Karte konnte nicht geladen werden. Liste unten geht trotzdem.'; });
 }
@@ -1385,10 +1385,11 @@ function vpFitAhead(quiet) {
   vpMap.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 15, animate: !quiet });
 }
 function vpMapUpdate(force) {
-  if (!vpMap || !VP) return;
+  if (!vpMap || !VP || !vpMap._loaded) return;
   const k0 = vpK0();
-  if (vpRouteAhead) vpRouteAhead.remove();
-  vpRouteAhead = L.polyline(routePts(k0, k0 + S.vp.ahead), { color: '#d7193c', weight: 6, opacity: .9 }).addTo(vpMap);
+  const ra = routePts(k0, k0 + S.vp.ahead);
+  if (vpRouteAhead) vpRouteAhead.setLatLngs(ra);
+  else vpRouteAhead = L.polyline(ra, { color: '#d7193c', weight: 6, opacity: .9 }).addTo(vpMap);
   vpLayer.clearLayers(); vpMarkers = {};
   const z = vpMap.getZoom(), b = vpMap.getBounds().pad(0.1);
   let pts, note = '';
