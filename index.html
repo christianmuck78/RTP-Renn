@@ -367,6 +367,37 @@ const interp = (arr, km) => {
 };
 const ascAt = km => interp(ASC, km), eleAt = km => interp(ELE, km);
 const eff = km => km + K_HM * ascAt(km);
+
+// Anstiege: automatisch aus dem Höhenprofil (Tal -> Gipfel mit mind. 120 hm, 1,5 km, im Schnitt 3 %, wie im Ultracycling Buddy).
+// Die von Hand gepflegten Berge in DATA.climbs geben Namen und Hinweise; erkannte Anstiege, die sich mit einem davon überschneiden, übernehmen sie.
+const CLIMBS = (() => {
+  const raw = [];
+  let lo = 0, hi = 0;
+  const close = () => {
+    const gain = ELE[hi] - ELE[lo], len = (hi - lo) * STEP;
+    if (gain >= 120 && len >= 1.5 && gain / (len * 10) >= 3) raw.push({ km0: lo * STEP, km1: hi * STEP, hm: Math.round(gain), top: Math.round(ELE[hi]), grad: Math.round(gain / (len * 10) * 10) / 10 });
+  };
+  for (let k = 1; k < N; k++) {
+    if (ELE[k] > ELE[hi]) hi = k;
+    if (ELE[hi] - ELE[k] > 40 || k === N - 1) { if (hi > lo) close(); lo = k; hi = k; }
+    else if (ELE[k] < ELE[lo] && hi === lo) { lo = k; hi = k; }
+  }
+  const named = DATA.climbs || [];
+  const match = c => named.find(m => c.km0 < m.km1 && c.km1 > m.km0);
+  const parts = new Map();
+  raw.forEach(c => { const m = match(c); if (m) parts.set(m, (parts.get(m) || 0) + 1); });
+  const seen = new Map();
+  const out = raw.map(c => {
+    const m = match(c);
+    if (!m) return { ...c, name: `Anstieg bei km ${Math.round(c.km0)}`, note: '' };
+    const i = (seen.get(m) || 0) + 1; seen.set(m, i);
+    const n = parts.get(m);
+    return { ...c, name: n > 1 ? `${m.name} (Teil ${i} von ${n})` : m.name, note: m.note || '' };
+  });
+  // Handgepflegte Berge, die das Höhenprofil nicht als Anstieg erkennt, bleiben trotzdem drin
+  named.forEach(m => { if (!parts.has(m)) out.push({ ...m }); });
+  return out.sort((a, b) => a.km0 - b.km0);
+})();
 const geoAt = km => DATA.geo[Math.max(0, Math.min(DATA.geo.length - 1, Math.round(km / 5)))];
 
 // Etappen: Abfahrt -> Ankunft
@@ -533,7 +564,7 @@ function answer(q, st) {
   }
 
   if (q === 'anstieg') {
-    const c = DATA.climbs.find(x => x.km1 > km);
+    const c = CLIMBS.find(x => x.km1 > km);
     if (!c) { const l = 'Keine großen Anstiege mehr bis ins Ziel.'; return { title: 'Nächster Anstieg', big: '–', lines: [l], speak: l }; }
     if (km >= c.km0) {
       const hm = ascAt(c.km1) - ascAt(km), e = eta(km, d, c.km1, 0, now);
@@ -1320,7 +1351,7 @@ async function motivAsk() {
     }
     const sit = timed ? situation(n, km, st.arrivals, st.kmT) : null, ni = nextStopIndex(km);
     const [lat, lon] = geoAt(km), day = sunTimes(n, lat, lon), dawn = n < day.dawn ? day.dawn : n > day.dusk ? sunTimes(n + 864e5, lat, lon).dawn : null;
-    show(motivation({ total: DATA.total, km, ascAt, eleAt, climbs: DATA.climbs, delta: sit ? sit.delta : null, trend: timed ? trend(st.log, n) : null,
+    show(motivation({ total: DATA.total, km, ascAt, eleAt, climbs: CLIMBS, delta: sit ? sit.delta : null, trend: timed ? trend(st.log, n) : null,
       stop: ni >= 0 ? PLAN.stops[ni] : null, atStop: !!(sit && sit.atStop >= 0), now: n, dawn, wind, team: true }));
   } finally { motivBusy = false; }
 }
