@@ -159,7 +159,10 @@ nav.tabs button[aria-selected=true]{background:var(--roadink);color:var(--road)}
 #grid button{background:var(--card);text-align:left;padding:10px 14px;min-height:64px;font-weight:600;font-size:17px;line-height:1.2;border:2px solid transparent}
 #grid button small{display:block;font-weight:400;font-size:14px;color:var(--soft);margin-top:2px}
 #grid button.sel{border-color:var(--red)}
-#grid button:last-child:nth-child(odd){grid-column:1/-1}
+#grid button.wide{grid-column:1/-1}
+#grid button[data-q=motiv]{grid-column:1/-1;background:var(--red);color:#fff;text-align:center}
+#grid button[data-q=motiv] small{color:rgba(255,255,255,.85)}
+#grid button[data-q=motiv].sel{border-color:#fff}
 #grid button.claude{grid-column:1/-1;background:var(--road);color:var(--roadink)}
 #grid button.claude small{color:#b9bec3}
 </style>
@@ -683,6 +686,82 @@ function speakable(x) {
     .replace(/(\d{1,2}):(\d{2})/g, (m, h, mi) => `${+h} Uhr${+mi ? ' ' + +mi : ''}`).replace(/−/g, 'minus ').replace(/Ø/g, 'im Schnitt ').replace(/~/g, 'etwa ');
 }
 
+// ---------- Motivation ----------
+// Mittlerer Gegen-/Rückenwind je Wind-Abschnitt (head > 0 = von vorne, km/h), für die Motivation
+function windHeads(plan, wx) {
+  return plan.sections.map(sec => {
+    const idx = plan.samples.map((s, i) => i).filter(i => plan.samples[i].km >= sec.k0 - 0.01 && plan.samples[i].km <= sec.k1 + 0.01 && wx[i]);
+    if (!idx.length) return null;
+    let head = 0, v = 0;
+    idx.forEach(i => { head += wx[i].v * Math.cos((wx[i].dir - plan.samples[i].hd) * Math.PI / 180); v += wx[i].v; });
+    return { k0: sec.k0, k1: sec.k1, head: head / idx.length, v: v / idx.length };
+  }).filter(Boolean);
+}
+// Sammelt, was gerade für einen spricht (Strecke, Höhenmeter, Wind, Plan, Schlafstopp, Licht), und nimmt die stärksten drei Punkte.
+// c = { total, km, ascAt, eleAt, climbs, delta, trend, stop: {name, km}, atStop, now, dawn, wind: windHeads(...), team, rnd }
+function motivation(c) {
+  const rnd = c.rnd || Math.random, pick = a => a[Math.floor(rnd() * a.length)];
+  const w = c.team ? { Du: 'Ihr', dich: 'euch', dir: 'euch', hastdu: 'habt ihr', hast: 'habt', bist: 'seid', holst: 'holt', schaffst: 'schafft', kannst: 'könnt' }
+    : { Du: 'Du', dich: 'dich', dir: 'dir', hastdu: 'hast du', hast: 'hast', bist: 'bist', holst: 'holst', schaffst: 'schaffst', kannst: 'kannst' };
+  const F = [], add = (score, big, text) => F.push({ score: score + rnd() * 10, big, text });
+  const { total, km, ascAt, eleAt } = c, rest = Math.max(0, total - km), pct = km / total;
+  // Strecke
+  if (rest < 1) add(200, 'Ziel!', `${w.Du} ${w.bist} so gut wie im Ziel. Die letzten Meter genießen!`);
+  else if (rest <= 30) add(100, `Nur noch ${kmi(rest)} km`, `Nur noch ${kmi(rest)} km bis ins Ziel. Das ${w.hastdu} gleich!`);
+  else if (rest <= 100) add(78, `Nur noch ${kmi(rest)} km`, `Nur noch ${kmi(rest)} km bis ins Ziel. Das ist die Zielgerade.`);
+  if (pct >= 0.5 && rest > 30) {
+    const frac = pct >= 0.9 ? 'Über 90 %' : pct >= 0.75 ? 'Drei Viertel' : pct >= 2 / 3 ? 'Zwei Drittel' : 'Mehr als die Hälfte';
+    add(55 + pct * 25, `${frac} geschafft`, `${frac} der Strecke ${w.hastdu} geschafft: ${kmi(km)} von ${kmi(total)} km. Ab jetzt ist der Rest kürzer als das, was hinter ${w.dir} liegt.`);
+  }
+  if (km >= 20) {
+    const b = [1200, 1000, 600, 400, 300, 200].find(x => km >= x);
+    add(b ? 52 : 40, `${kmi(km)} km geschafft`, `Schon ${kmi(km)} km in den Beinen${b ? `, mehr als ein ganzer ${b}er-Brevet` : ''}. Die nimmt ${w.dir} keiner mehr.`);
+  }
+  // Höhenmeter
+  const hmTot = ascAt(total), hmDone = ascAt(km), hmRest = hmTot - hmDone;
+  if (hmTot > 300) {
+    const hp = hmDone / hmTot;
+    if (hp >= 0.55 && hmRest > 50) add(55 + hp * 30, `${Math.round(hp * 100)} % der Höhenmeter`, `Die meisten Höhenmeter ${w.hastdu} hinter ${w.dir}: ${hmf(hmDone)} von ${hmf(hmTot)} hm sind geschafft, es bleiben ${hmf(hmRest)}.`);
+    const rb = hmDone / Math.max(1, km) * 10, ra = hmRest / Math.max(1, rest) * 10;
+    if (km > 30 && rest > 30 && rb > 30 && ra < rb * 0.7) add(66, 'Ab hier flacher', `Ab hier wird es flacher: im Schnitt noch ${Math.round(ra)} hm je 10 km, bisher waren es ${Math.round(rb)}.`);
+    const nc = (c.climbs || []).find(x => x.km1 > km);
+    if (nc && km >= nc.km0) { const left = Math.max(0, ascAt(nc.km1) - hmDone);
+      add(90, `Noch ${hmf(left)} hm bis oben`, `Nur noch ${kmf(nc.km1 - km)} km und ${hmf(left)} hm bis oben${nc.name ? ` (${nc.name})` : ''}. Danach geht es wieder runter.`); }
+    else if (!nc && rest > 10) add(82, 'Kein Berg mehr', 'Kein großer Anstieg mehr bis ins Ziel. Die Berge sind erledigt.');
+    else if (nc && nc.km0 - km > 40) add(48, 'Erst mal kein Berg', `Der nächste große Anstieg kommt erst in ${kmi(nc.km0 - km)} km.`);
+  }
+  const k1 = Math.min(total, km + 20), up = ascAt(k1) - hmDone, down = Math.max(0, up - (eleAt(k1) - eleAt(km)));
+  if (k1 - km >= 5 && down > up + 50 && up < 150) add(76, 'Es rollt bergab', `Die nächsten ${kmi(k1 - km)} km gehen eher bergab: ${hmf(down)} hm runter, nur ${hmf(up)} hm hoch.`);
+  else if (k1 - km >= 10 && up < 40) add(56, 'Flach voraus', `Die nächsten ${kmi(k1 - km)} km sind flach, nur ${hmf(up)} hm. Rollen lassen.`);
+  // Wind
+  const ws = c.wind || [];
+  if (ws.length) {
+    const s0 = ws[0], tail = ws.slice(1).find(s => s.v >= 8 && s.head <= -6);
+    if (s0.v >= 8 && s0.head <= -6) add(92, 'Rückenwind!', `Ab jetzt Rückenwind: Etwa ${Math.round(-s0.head)} km/h schieben ${w.dich} auf den nächsten ${kmi(s0.k1 - s0.k0)} km.`);
+    else if (tail) add(84, 'Bald Rückenwind', `Ab km ${kmi(tail.k0)} dreht der Wind, dann geht es in den Rückenwind.`);
+    else if (s0.head >= 8) { const less = ws.slice(1).find(s => s.head < s0.head - 6);
+      if (less) add(80, 'Der Wind lässt nach', `Der Gegenwind lässt nach: Ab km ${kmi(less.k0)} kommen nur noch etwa ${Math.max(0, Math.round(less.head))} km/h von vorne.`); }
+    else if (s0.v < 8) add(50, 'Kaum Wind', 'Kaum Wind auf den nächsten Kilometern. Gute Bedingungen.');
+  }
+  // Plan
+  if (c.delta != null && !c.atStop) {
+    if (c.delta < -10 * MIN) add(72, `${dur(c.delta)} Vorsprung`, `${w.Du} ${w.bist} ${dur(c.delta)} vor dem Plan. Stark!`);
+    else if (c.trend != null && c.trend < -5 * MIN) add(68, `${w.Du} ${w.holst} auf`, `${w.Du} ${w.holst} gerade etwa ${dur(c.trend)} pro Stunde auf den Plan auf. Weiter so!`);
+    else if (Math.abs(c.delta) <= 10 * MIN) add(50, 'Voll im Plan', `${w.Du} ${w.bist} genau im Plan.`);
+  }
+  // Schlafstopp
+  if (c.stop && !c.atStop) { const r = c.stop.km - km; if (r > 0 && r <= 60) add(74, `${kmi(r)} km bis ${c.stop.name}`, `Nur noch ${kmi(r)} km bis zum Schlafstopp in ${c.stop.name}. Dann gibt es ein Bett.`); }
+  // Licht
+  if (c.dawn && c.dawn > c.now && c.dawn - c.now < 2.5 * H) add(70, 'Bald wird es hell', `In ${dur(c.dawn - c.now)} wird es hell. Die Nacht ist fast geschafft.`);
+  if (!F.length) add(1, 'Weiter!', `Jeder Tritt bringt ${w.dich} näher: noch ${kmi(rest)} km.`);
+  F.sort((a, b) => b.score - a.score);
+  const top = F.slice(0, 3);
+  const end = pick(c.team ? ['Ihr schafft das!', 'Weiter so, ihr seid stark!', 'Kurbel rund, trinken, essen. Weiter!', 'Kopf hoch, ihr seid auf einem guten Weg!', 'Genau dafür habt ihr trainiert.']
+    : ['Du schaffst das!', 'Weiter so, du bist stark!', 'Kurbel rund, trinken, essen. Weiter!', 'Kopf hoch, du bist auf einem guten Weg!', 'Genau dafür hast du trainiert.']);
+  const lines = [...top.map(f => f.text), end];
+  return { title: 'Motivation', big: top[0].big, lines, speak: lines.join(' ') };
+}
+
 // Sprachbefehl erkennen
 function parseCommand(text) {
   const s = text.toLowerCase().replace(/[„“"!?.]/g, ' ').trim();
@@ -691,6 +770,7 @@ function parseCommand(text) {
   if (/\b(gegessen|esse jetzt|ich esse|hab gegessen)\b/.test(s) && !/^(wann|wie|was|wo|wieviel)\b/.test(s)) return { type: 'ate' };
   if (/\b(fragen|menü|menu|optionen|auswahl|hilfe)\b/.test(s)) return { type: 'menu' };
   const map = [
+    ['motiv', /(motiv|aufmunter|ermutig|durchhalten|schaff ich|schaffen wir|kann nicht mehr|keine lust)/],
     ['verlegen', /(früher|später|verleg|verschieb|ausweich|woanders)/],
     ['schlaf', /(schlaf|hotel|unterkunft|übernacht|pension)/],
     ['wind', /(wind|böe|boe|sturm)/],
@@ -707,7 +787,7 @@ function parseCommand(text) {
   return { type: 'free', text };
 }
 
-if (typeof module !== 'undefined') module.exports = { speakable, windPlan, windAnswer, windAt, posAt, DATA, PLAN, planT, situation, eta, answer, parseCommand, kmAtPlanTime, ascAt, eff, sunTimes, fmtT, trend, H, MIN };
+if (typeof module !== 'undefined') module.exports = { speakable, windPlan, windAnswer, windAt, windHeads, motivation, kmi, hmf, kmf, dur, posAt, DATA, PLAN, planT, situation, eta, answer, parseCommand, kmAtPlanTime, ascAt, eff, sunTimes, fmtT, trend, H, MIN };
 
 // Ernährung: Packliste, Lebensmittel-Datenbank, Verbrauch und Defizit (braucht logic.js)
 const PACK_DEFAULT = [
@@ -847,6 +927,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 const now = () => S.test.on && S.test.base ? S.test.base + (Date.now() - S.test.at) : Date.now();
 
 const QS = [
+  ['motiv', 'Motiviert uns!', 'wenn es gerade zäh ist'],
   ['plan', 'Wie liegen wir zum Plan?', 'Vorsprung oder Rückstand'],
   ['puffer', 'Puffer zur Zielzeit', 'Prognose gegen 5,5 Tage'],
   ['schlaf', 'Bis zum Schlafstopp', 'km, hm, Ankunft'],
@@ -862,7 +943,9 @@ const QS = [
 // Welche Fragen als Button erscheinen, wählt man unter „Fragen auf der Hauptseite“ (S.qHide: ausgeblendete; neue Fragen erscheinen von selbst)
 function buildGrid() {
   const vis = QS.filter(([k]) => !S.qHide.includes(k));
-  $('grid').innerHTML = vis.map(([k, a, b]) => `<button type="button" data-q="${k}">${a}<small>${b}</small></button>`).join('')
+  // Motivation steht breit oben; bei ungerader Zahl der übrigen Fragen wird die letzte breit
+  const odd = vis.filter(([k]) => k !== 'motiv').length % 2 === 1;
+  $('grid').innerHTML = vis.map(([k, a, b], i) => `<button type="button" data-q="${k}"${odd && i === vis.length - 1 ? ' class="wide"' : ''}>${a}<small>${b}</small></button>`).join('')
     || '<p class="hint">Alle Fragen sind ausgeblendet. Unten unter „Fragen auf der Hauptseite“ wieder einschalten, sprechen oder tippen geht trotzdem.</p>';
 }
 buildGrid();
@@ -893,13 +976,14 @@ function ask(q) {
   if (S.km == null && !['essen', 'licht'].includes(q)) return show({ title: 'Erst den Kilometer setzen', big: 'km?', lines: ['Sag „km“ und die Zahl vom Garmin, z. B. „km 470“, oder trag sie unten ein.'], speak: 'Sag zuerst den Kilometer, zum Beispiel km 470.' });
   if (notStarted() && ['plan', 'puffer', 'schlaf', 'verlegen'].includes(q)) return show({ title: 'Noch vor dem Rennen', big: fmtT(PLAN.start.t), lines: ['Das Rennen startet am Samstag, 22.05. um 10:00. Bis dahin kannst du alles im Testmodus ausprobieren (unten in den Einstellungen).'], speak: 'Das Rennen startet am Samstag um 10 Uhr. Bis dahin geht alles im Testmodus.' });
   if (q === 'wind') return windAsk();
+  if (q === 'motiv') return motivAsk();
   show(answer(q, state()));
 }
 const state = () => ({ now: now(), km: S.km ?? 0, kmT: S.kmT, arrivals: S.arrivals, log: S.log, lastMeal: S.lastMeal });
 
 // Nicht erkannt
 function free(text) {
-  show({ title: 'Nicht verstanden', big: '?', lines: [`„${text}“ kenne ich nicht.`, 'Sag zum Beispiel: Plan, Puffer, Schlafstopp, früher schlafen, Anstieg, Wind, Ziel, dunkel, Essen, Etappe, km 812 oder gegessen.'], speak: 'Das habe ich nicht verstanden. Sag zum Beispiel Puffer, Schlafstopp oder Kilometer und die Zahl.' });
+  show({ title: 'Nicht verstanden', big: '?', lines: [`„${text}“ kenne ich nicht.`, 'Sag zum Beispiel: Motivation, Plan, Puffer, Schlafstopp, früher schlafen, Anstieg, Wind, Ziel, dunkel, Essen, Etappe, km 812 oder gegessen.'], speak: 'Das habe ich nicht verstanden. Sag zum Beispiel Puffer, Schlafstopp oder Kilometer und die Zahl.' });
 }
 
 // Befehle
@@ -1145,6 +1229,43 @@ function windFromCache(plan, times) {
     return best ? windAt(best.h, times[i]) : null; });
   return wx.filter(Boolean).length >= Math.ceil(plan.samples.length * 0.8) ? wx : null;
 }
+// Vorhersage für die Messpunkte holen (Open-Meteo), merken und als wx-Liste zurückgeben
+async function windFetch(plan, times, signal) {
+  if (!navigator.onLine) throw new Error('offline');
+  const t0 = Math.min(Date.now(), ...times) - H, t1 = Math.max(Date.now() + 24 * H, ...times) + 2 * H;
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + plan.samples.map(s => s.lat.toFixed(3)).join(',') + '&longitude=' + plan.samples.map(s => s.lon.toFixed(3)).join(',') +
+    `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timeformat=unixtime&timezone=GMT&start_hour=${isoHour(t0)}&end_hour=${isoHour(t1 + H)}`;
+  const res = await fetch(url, { signal }); if (!res.ok) throw new Error('HTTP ' + res.status);
+  let j = await res.json(); if (!Array.isArray(j)) j = [j];
+  WIND = { at: Date.now(), locs: j.map((x, i) => ({ lat: plan.samples[i].lat, lon: plan.samples[i].lon, h: x.hourly })) };
+  return plan.samples.map((s, i) => windAt(WIND.locs[i].h, times[i]));
+}
+
+// ---------- Motivation ----------
+// Wind fließt mit ein, wenn eine Vorhersage da ist oder schnell (4 s) zu holen ist; sonst ohne Wind.
+let motivBusy = false;
+async function motivAsk() {
+  if (motivBusy) return; motivBusy = true;
+  try {
+    const st = state(), n = st.now, km = st.km, timed = !notStarted();
+    let wind = null;
+    const plan = windPlan(st), shift = S.test.on ? Date.now() - n : 0, times = plan.samples.map(s => s.t + shift);
+    if (plan.sections.length && Math.max(...times) < Date.now() + 15.5 * 24 * H) {
+      let wx = WIND && Date.now() - WIND.at < 30 * MIN ? windFromCache(plan, times) : null;
+      if (!wx && navigator.onLine) {
+        show({ title: 'Motivation', big: '…', lines: ['Moment …'], speak: '' });
+        const ac = new AbortController(), to = setTimeout(() => ac.abort(), 4000);
+        try { wx = await windFetch(plan, times, ac.signal); } catch (e) { wx = null; } finally { clearTimeout(to); }
+      }
+      if (!wx && WIND) wx = windFromCache(plan, times);
+      if (wx) wind = windHeads(plan, wx);
+    }
+    const sit = timed ? situation(n, km, st.arrivals, st.kmT) : null, ni = nextStopIndex(km);
+    const [lat, lon] = geoAt(km), day = sunTimes(n, lat, lon), dawn = n < day.dawn ? day.dawn : n > day.dusk ? sunTimes(n + 864e5, lat, lon).dawn : null;
+    show(motivation({ total: DATA.total, km, ascAt, eleAt, climbs: DATA.climbs, delta: sit ? sit.delta : null, trend: timed ? trend(st.log, n) : null,
+      stop: ni >= 0 ? PLAN.stops[ni] : null, atStop: !!(sit && sit.atStop >= 0), now: n, dawn, wind, team: true }));
+  } finally { motivBusy = false; }
+}
 async function windAsk() {
   const st = state(), plan = windPlan(st);
   if (!plan.sections.length) return show(windAnswer(st, plan, []));
@@ -1156,14 +1277,7 @@ async function windAsk() {
   if (fresh) return show(windAnswer(st, plan, fresh, note));
   show({ title: 'Wind auf der Strecke', big: '…', lines: ['Hole die Windvorhersage …'], speak: '' });
   try {
-    if (!navigator.onLine) throw new Error('offline');
-    const t0 = Math.min(Date.now(), ...times) - H, t1 = Math.max(Date.now() + 24 * H, ...times) + 2 * H;
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + plan.samples.map(s => s.lat.toFixed(3)).join(',') + '&longitude=' + plan.samples.map(s => s.lon.toFixed(3)).join(',') +
-      `&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timeformat=unixtime&timezone=GMT&start_hour=${isoHour(t0)}&end_hour=${isoHour(t1 + H)}`;
-    const res = await fetch(url); if (!res.ok) throw new Error('HTTP ' + res.status);
-    let j = await res.json(); if (!Array.isArray(j)) j = [j];
-    WIND = { at: Date.now(), locs: j.map((x, i) => ({ lat: plan.samples[i].lat, lon: plan.samples[i].lon, h: x.hourly })) };
-    show(windAnswer(st, plan, plan.samples.map((s, i) => windAt(WIND.locs[i].h, times[i])), note));
+    show(windAnswer(st, plan, await windFetch(plan, times), note));
   } catch (e) {
     const old = windFromCache(plan, times);
     if (old) return show(windAnswer(st, plan, old, [note, `Kein Netz: Vorhersage von ${fmtClock(WIND.at)}.`].filter(Boolean).join(' ')));
