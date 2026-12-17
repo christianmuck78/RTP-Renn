@@ -92,8 +92,8 @@ def main():
     if "--neu" not in sys.argv:
         try:
             old = json.load(open("pois.json", encoding="utf-8"))
-            if old.get("blocks") == nb and "done" in old:
-                out = {e[0]: e for e in old["e"]}; done = set(old["done"])
+            if old.get("blocks") == nb:
+                out = {e[0]: e for e in old["e"]}; done = set(old.get("done", range(nb)))
                 print(f"setze fort: {len(done)} von {nb} Blöcken fertig", file=sys.stderr)
         except FileNotFoundError:
             pass
