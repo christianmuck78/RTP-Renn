@@ -1370,7 +1370,7 @@ function vpInitMap() {
     if (vpMap) return;
     vpMap = L.map('vpMap', { zoomControl: true, attributionControl: true, preferCanvas: false });
     if (POS) vpMap.setView([POS.lat, POS.lon], 14); else vpFitAhead(true);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 20, subdomains: 'abcd', crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>' }).addTo(vpMap);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 19, crossOrigin: true, attribution: 'Karte © Esri, HERE, Garmin, © OpenStreetMap; Orte © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(vpMap);
     L.polyline(routePts(0, DATA.total), { color: '#d7193c', weight: 3, opacity: .55 }).addTo(vpMap);
     vpLayer = L.layerGroup().addTo(vpMap);
     vpMap.on('moveend', () => { setTimeout(() => vpMapUpdate(), 0); clearTimeout(vpMT); vpMT = setTimeout(vpLoad, 600); });
