@@ -1170,6 +1170,10 @@ const VPKEY = 'rtp-renn-vp-cache';
 let vpCache = {}; try { vpCache = JSON.parse(localStorage.getItem(VPKEY) || '{}'); } catch (e) {}
 const vpCacheOk = b => vpCache[b] && Date.now() - vpCache[b].t < 3 * 24 * H;
 let vpBusy = false, vpErr = '', vpWant = null, vpRetry = null;
+// Grundlage: vorab für die ganze Strecke geladene Orte (pois.json, offline im App-Speicher)
+let VPPRE = null, vpForce = false;
+fetch('pois.json').then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.e) return; VPPRE = j; if (j.done) j.doneSet = new Set(j.done); vpBuild(); if (S.tab === 'vp') vpRender(); vpNote(); }).catch(() => {});
+const vpPreOk = b => !!VPPRE && (VPPRE.doneSet ? VPPRE.doneSet.has(b) : b < VPPRE.blocks);
 function vpCat(t) {
   const a = t.amenity, s = t.shop;
   if (a === 'drinking_water' || a === 'water_point') return 0;
@@ -1209,6 +1213,7 @@ async function vpFetch(blocks) {
 // Orte zu Einträgen je Vorbeifahrt (km, Abstand) machen
 function vpBuild() {
   const els = new Map();
+  if (VPPRE) VPPRE.e.forEach(x => els.set(x[0], x));
   Object.values(vpCache).forEach(c => c.e.forEach(x => els.set(x[0], x)));
   const out = [], M = VP_MAX;
   els.forEach(([id, la, lo, c, name, oh]) => {
@@ -1245,14 +1250,20 @@ function vpNeeded() {
     for (let b = 0; b < NB; b++) { let dm = 1e12; for (let i = b * BLK; i <= Math.min(N - 1, b * BLK + BLK); i += 4) dm = Math.min(dm, Math.hypot(LAT[i] - y, (LON[i] - x) * cl)); if (dm < R) near.push([dm, b]); }
     near.sort((a, b) => a[0] - b[0]).slice(0, 40).forEach(([, b]) => need.add(b));
   }
-  return [...need].filter(b => !vpCacheOk(b));
+  // nötig: weder vorab noch live vorhanden; optional: Vorausschau live auffrischen (still)
+  const req = [...need].filter(b => !vpCacheOk(b) && !vpPreOk(b));
+  const opt = [];
+  for (let b = b0; b <= b1 && opt.length < 10; b++) if (vpPreOk(b) && !vpCacheOk(b)) opt.push(b);
+  return { req, opt };
 }
 async function vpLoad() {
   if (vpBusy) { vpWant = true; return; }
-  const miss = vpNeeded();
+  const nd = vpNeeded(), quiet = !nd.req.length && !vpForce;
+  vpForce = false;
+  const miss = nd.req.length ? nd.req : nd.opt;
   if (!miss.length) { if (!VP) { vpBuild(); vpRender(); } return; }
-  if (!navigator.onLine) { vpErr = 'Kein Netz: Orte werden geladen, sobald wieder Empfang da ist.'; if (!VP) vpBuild(); vpRender(); return; }
-  vpBusy = true; vpErr = ''; vpNote();
+  if (!navigator.onLine) { if (quiet) return; vpErr = 'Kein Netz: Orte werden geladen, sobald wieder Empfang da ist.'; if (!VP) vpBuild(); vpRender(); return; }
+  vpBusy = true; vpErr = ''; if (!quiet) vpNote();
   try {
     for (let k = 0; k < miss.length; k += 8) {
       const part = miss.slice(k, k + 8), els = await vpFetch(part);
@@ -1272,21 +1283,24 @@ async function vpLoad() {
     Object.keys(vpCache).forEach(k => { if (old.has(vpCache[k].t)) delete vpCache[k]; });
     try { localStorage.setItem(VPKEY, JSON.stringify(vpCache)); } catch (e) { vpCache = {}; }
   } catch (e) {
+    if (!quiet) {
     vpErr = Object.keys(vpCache).length ? 'Nicht alles geladen (OpenStreetMap überlastet), neuer Versuch gleich automatisch.' : 'OpenStreetMap antwortet gerade nicht, neuer Versuch gleich automatisch.';
     if (!vpRetry) vpRetry = setTimeout(() => { vpRetry = null; vpLoad(); }, 30000);
+    }
   }
   vpBusy = false; vpNote(); if (!VP) { vpBuild(); vpRender(); }
   if (vpWant) { vpWant = false; vpLoad(); }
 }
 function vpNote() {
   const n = Object.keys(vpCache).length;
-  $('vpLoad').textContent = vpBusy ? 'lade Orte aus OpenStreetMap …' : vpErr || (VP ? `${n * 5} km Strecke geladen` : '');
+  const pre = VPPRE ? (VPPRE.doneSet && VPPRE.doneSet.size < VPPRE.blocks ? `${VPPRE.doneSet.size * 5} von ${kmi(DATA.total)} km gespeichert` : 'Alle Orte der Strecke gespeichert') + ` (Stand ${new Date(VPPRE.built).toLocaleDateString('de-DE')})` : '';
+  $('vpLoad').textContent = vpBusy ? (pre ? pre + ', frische gerade auf …' : 'lade Orte aus OpenStreetMap …') : vpErr || (pre ? pre + (n ? `, ${n * 5} km live aufgefrischt` : '') : VP ? `${n * 5} km Strecke geladen` : '');
   $('vpReload').hidden = vpBusy;
 }
 $('vpReload').addEventListener('click', () => { const k0 = vpK0();
   for (let b = Math.max(0, Math.floor((k0 - 1) / 5)); b <= Math.min(NB - 1, Math.floor((k0 + S.vp.ahead) / 5)); b++) delete vpCache[b];
-  vpLoad(); });
-$('vpSrc').textContent = 'Daten live von OpenStreetMap (Mitwirkende), bis 300 m neben der Strecke; geladen wird die Vorausschau und alles bis 50 km um die Kartenmitte, gemerkt für 3 Tage. ' +
+  vpForce = true; vpLoad(); });
+$('vpSrc').textContent = 'Daten: OpenStreetMap-Mitwirkende, bis 300 m neben der Strecke. Alle Orte der ganzen Strecke sind in der App gespeichert und gehen auch ohne Netz; mit Netz frischt die App die Vorausschau still auf. ' +
   'Öffnungszeiten so gut wie in OSM eingetragen; „bei Ankunft“ rechnet mit dem Plan-Tempo ab deiner Position. Feiertag Do 27.05. (Fronleichnam): in Polen haben viele Läden zu. Friedhöfe haben fast immer einen Wasserhahn.';
 
 function vpFiltered() {

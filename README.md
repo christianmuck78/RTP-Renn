@@ -12,4 +12,4 @@ Reiter „Christian“ und „Michael“: Packliste antippen oder frei eingeben 
 
 Jedes Handy speichert seine Eingaben für sich.
 
-Reiter „Verpflegung“: Wasserstellen, Bäckereien, Metzgereien, Imbisse, Restaurants, Tankstellen (dazu Supermarkt/Laden, Café, Friedhof mit Wasser) bis 300 m neben der Strecke, live aus OpenStreetMap geladen (Vorausschau und 50 km um die Kartenmitte, 3 Tage gemerkt). Karte mit eigener Position, Liste mit Entfernung und Öffnungszeit bei Ankunft. Sprachbefehl im Reiter Rennen: „nächste Bäckerei“, „wo ist Wasser“.
+Reiter „Verpflegung“: Wasserstellen, Bäckereien, Metzgereien, Imbisse, Restaurants, Tankstellen (dazu Supermarkt/Laden, Café, Friedhof mit Wasser) bis 300 m neben der Strecke, vorab für die ganze Strecke in pois.json gespeichert (offline), mit Netz still live aufgefrischt. Neu holen: Action „Verpflegung vorab laden (OSM)“ starten, nach einer Routenänderung mit „neu“. Karte mit eigener Position, Liste mit Entfernung und Öffnungszeit bei Ankunft. Sprachbefehl im Reiter Rennen: „nächste Bäckerei“, „wo ist Wasser“.
