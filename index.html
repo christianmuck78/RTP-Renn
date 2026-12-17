@@ -778,6 +778,9 @@ function drawProfile() {
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.innerHTML = `<defs><clipPath id="done"><rect x="0" y="0" width="${x(k)}" height="${h}"/></clipPath></defs>
     <path d="${p}" fill="#3a4046"/><path d="${p}" fill="#d7193c" clip-path="url(#done)"/>${stops}
+    ${(() => { const n = now(); if (n < PLAN.start.t || n > PLAN.finish.t + 6 * H) return '';
+      const pk = Math.min(DATA.total, kmAtPlanTime(n)), px = x(pk), lab = `Plan km ${kmi(pk)}`, right = S.km == null ? px < w - 90 : (pk >= (S.km ?? 0) ? px < w - 90 : px < 90), anchor = right ? 'start' : 'end', tx = right ? px + 5 : px - 5;
+      return `<line x1="${px}" x2="${px}" y1="${top + 8}" y2="${h - bot}" stroke="#8fd3ff" stroke-width="2" stroke-dasharray="4 3"/><circle cx="${px}" cy="${y(eleAt(pk))}" r="4.5" fill="none" stroke="#8fd3ff" stroke-width="2"/><text x="${tx}" y="${top + 6}" fill="#8fd3ff" font-size="11" font-weight="600" text-anchor="${anchor}">${lab}</text>`; })()}
     ${S.km != null ? `<line x1="${x(k)}" x2="${x(k)}" y1="${top - 4}" y2="${h - bot}" stroke="#fff" stroke-width="2"/><circle cx="${x(k)}" cy="${y(eleAt(k))}" r="5" fill="#fff"/>` : ''}
     <text x="0" y="${h - 1}" fill="#aab0b6" font-size="11">0</text><text x="${w}" y="${h - 1}" fill="#aab0b6" font-size="11" text-anchor="end">${kmi(DATA.total)} km</text>`;
 }
