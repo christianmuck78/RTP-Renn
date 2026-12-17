@@ -56,7 +56,58 @@ header{background:var(--road);color:var(--roadink);padding-top:max(14px,env(safe
     <svg id="prof" role="img" aria-label="Höhenprofil der Strecke mit Schlafstopps und aktueller Position"></svg>
   </div>
 </header>
+<style>
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--road);border-top:1px solid #2c3136}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:6px;padding-bottom:8px}
+nav.tabs button{background:transparent;color:#c9cdd1;font-weight:600;font-size:17px;border-radius:8px;min-height:44px}
+nav.tabs button[aria-selected=true]{background:var(--roadink);color:var(--road)}
+.nsum{margin-top:14px;border-top:4px solid var(--red);padding-top:12px}
+.nsum .lab{font-size:15px;color:var(--soft);font-weight:600}
+.nsum .num{font-size:clamp(40px,11vw,56px)}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.kv div{background:var(--card);border-radius:10px;padding:10px 12px}
+.kv b{display:block;font-family:"Barlow Condensed",Barlow,sans-serif;font-size:26px;line-height:1.1}
+.kv span{font-size:14px;color:var(--soft)}
+.bar{height:10px;border-radius:5px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red)}
+.bar i.ok{background:var(--ok)}
+#packGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#packGrid button{background:var(--card);text-align:left;padding:10px 12px;min-height:64px;font-weight:600;font-size:17px;line-height:1.2;position:relative;border:2px solid transparent}
+#packGrid button small{display:block;font-weight:400;font-size:14px;color:var(--soft);margin-top:2px}
+#packGrid button em{position:absolute;top:8px;right:10px;font-style:normal;font-size:14px;color:var(--soft)}
+#packGrid button.hit{border-color:var(--ok)}
+.sec{font-size:22px;margin:20px 0 8px}
+#foodForm{display:flex;gap:8px}
+#food{flex:1;min-height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;font-size:17px;background:var(--bg)}
+#food:focus{border-color:var(--red);outline:0}
+#foodAdd{background:var(--red);color:#fff;padding:0 16px;font-weight:600}
+#foodMic{width:56px;flex:none;background:var(--card)}
+#foodMic[hidden]{display:none}
+#foodMic.on{background:var(--red);color:#fff}
+#foodMic svg{width:24px;height:24px;vertical-align:middle}
+#preview:empty{display:none}
+#preview{margin-top:8px;background:var(--card);border-radius:10px;padding:10px 12px}
+#preview .pr{display:grid;grid-template-columns:minmax(0,1fr) 84px 72px;gap:6px;align-items:center;margin-bottom:6px}
+#preview input{min-height:44px;border:2px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);font-size:16px;width:100%}
+#preview .row button{background:var(--bg)}
+#preview .row .main{background:var(--red);color:#fff}
+#logList{list-style:none;margin:0;padding:0}
+#logList li{display:grid;grid-template-columns:52px minmax(0,1fr) auto 44px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+#logList li .t{color:var(--soft);font-size:15px}
+#logList li .v{font-size:15px;color:var(--soft);text-align:right}
+#logList li button{background:transparent;min-height:44px;font-size:20px;color:var(--soft)}
+#packEdit .pe{display:grid;grid-template-columns:minmax(0,1fr) 64px 72px 44px;gap:6px;margin-bottom:6px}
+#packEdit input,#weight{min-height:44px;border:2px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg);font-size:16px;width:100%}
+#packEdit .pe button{background:var(--bg);min-height:44px}
+.head3{display:grid;grid-template-columns:minmax(0,1fr) 64px 72px 44px;gap:6px;font-size:13px;color:var(--soft)}
+</style>
+<nav class="tabs" aria-label="Bereiche"><div class="wrap" role="tablist">
+  <button type="button" role="tab" data-tab="race" aria-selected="true">Rennen</button>
+  <button type="button" role="tab" data-tab="christian" aria-selected="false">Christian</button>
+  <button type="button" role="tab" data-tab="michael" aria-selected="false">Michael</button>
+</div></nav>
 
+<div id="vRace">
 <style>
 .ask{display:flex;gap:8px;margin-top:14px}
 #q{flex:1;min-height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;font-size:17px;background:var(--bg)}
@@ -127,10 +178,54 @@ header{background:var(--road);color:var(--roadink);padding-top:max(14px,env(safe
       <input id="kmIn" type="number" inputmode="decimal" min="0" max="1788" step="0.1" aria-label="Kilometer auf der Strecke">
       <button type="button" data-step="1">+1</button><button type="button" data-step="10">+10</button>
     </div>
-    <div class="row"><button type="button" class="main" id="setKm">km übernehmen</button><button type="button" id="ate">Gegessen</button><span id="meal"></span></div>
+    <div class="row"><button type="button" class="main" id="setKm">km übernehmen</button></div>
     <div class="row"><button type="button" id="gpsBtn">GPS an</button><span id="gpsInfo" class="gps"></span></div>
     <p class="hint">Mit GPS setzt die App den Streckenkilometer selbst, solange sie offen ist. Ohne GPS den Kurs-Kilometer vom Garmin sagen oder eintippen. Ein älterer Stand ist für die Rechnung kein Problem: Die Abweichung zählt zum Zeitpunkt der Eingabe.</p>
   </section>
+</div>
+
+</div>
+<div class="wrap" id="vRider" hidden>
+  <section class="nsum" aria-live="polite">
+    <div class="lab" id="nTitle">Christian: Energie-Bilanz</div>
+    <div class="num" id="nBig">–</div>
+    <div id="nNote" class="hint" style="margin-top:2px"></div>
+    <div class="kv">
+      <div><b id="nUsed">–</b><span>verbraucht (Schätzung)</span></div>
+      <div><b id="nAte">–</b><span>gegessen</span></div>
+      <div><b id="nHour">–</b><span>KH letzte Stunde, Ziel 80–90 g</span><div class="bar"><i id="nHourBar"></i></div></div>
+      <div><b id="nKh">–</b><span id="nKhLab">KH gesamt</span><div class="bar"><i id="nKhBar"></i></div></div>
+    </div>
+  </section>
+
+  <h2 class="sec">Aus der Packliste</h2>
+  <div id="packGrid" role="group" aria-label="Packliste antippen"></div>
+  <p class="hint">Antippen trägt eine Portion ein. Falsch getippt: in der Liste unten löschen.</p>
+
+  <h2 class="sec">Freie Eingabe</h2>
+  <form id="foodForm" autocomplete="off">
+    <input id="food" type="text" enterkeyhint="done" placeholder="z. B. 2 Snickers, halbe Pizza, 0,5 l Cola" aria-label="Was gegessen oder getrunken">
+    <button type="button" id="foodMic" hidden aria-label="Spracheingabe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="submit" id="foodAdd">Prüfen</button>
+  </form>
+  <div id="preview"></div>
+  <p class="hint">Mehrere Dinge mit Komma oder „und“ trennen. Kalorien und Kohlenhydrate sind Richtwerte für eine übliche Portion; unbekannte Dinge kannst du selbst eintragen.</p>
+
+  <h2 class="sec">Gegessen und getrunken</h2>
+  <ul id="logList"></ul>
+
+  <details class="box" id="nSet">
+    <summary>Gewicht und Packliste</summary>
+    <div class="set">
+      <label for="weight" id="weightLab">Körpergewicht in kg</label>
+      <input id="weight" type="number" inputmode="decimal" min="40" max="150" step="0.5">
+      <p class="hint" style="margin:0">Die Packliste gilt für beide. KH und kcal je Portion.</p>
+      <div class="head3"><span>Name</span><span>KH g</span><span>kcal</span><span></span></div>
+      <div id="packEdit"></div>
+      <div class="row"><button type="button" id="packAdd">Eintrag hinzufügen</button><button type="button" id="packReset">Standardliste</button><button type="button" id="logClear">Einträge dieses Fahrers löschen</button></div>
+    </div>
+  </details>
+  <p class="hint" style="margin-top:14px">Verbrauch grob geschätzt: 18 kJ je km im Pair plus Hubarbeit (Gewicht + 13,5 kg Rad und Gepäck) für die gefahrenen Höhenmeter, 1 kcal je kJ, dazu der Grundumsatz während der Schlafstopps. Die Position kommt aus dem Reiter „Rennen“. Das Ziel für Kohlenhydrate richtet sich nach der Fahrzeit laut Plan.</p>
 </div>
 
 <style>
@@ -141,7 +236,7 @@ details.box summary{font-weight:600;cursor:pointer;min-height:32px}
 #testT{min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
 .foot{font-size:14px;color:var(--soft);margin:18px 0 calc(28px + env(safe-area-inset-bottom,0px))}
 </style>
-<div class="wrap">
+<div class="wrap" id="vMore">
   <details class="box" id="setBox">
     <summary>Einstellungen und Testmodus</summary>
     <div class="set">
@@ -428,7 +523,7 @@ function parseCommand(text) {
   const s = text.toLowerCase().replace(/[„“"!?.]/g, ' ').trim();
   const m = s.match(/(?:km|kilometer)\s*(\d{1,4}(?:[.,]\d+)?)/) || s.match(/^(\d{1,4}(?:[.,]\d+)?)\s*(?:km|kilometer)?$/);
   if (m) return { type: 'km', km: parseFloat(m[1].replace(',', '.')) };
-  if (/\b(gegessen|esse jetzt|ich esse|hab gegessen)\b/.test(s)) return { type: 'ate' };
+  if (/\b(gegessen|esse jetzt|ich esse|hab gegessen)\b/.test(s) && !/^(wann|wie|was|wo|wieviel)\b/.test(s)) return { type: 'ate' };
   if (/\b(fragen|menü|menu|optionen|auswahl|hilfe)\b/.test(s)) return { type: 'menu' };
   const map = [
     ['verlegen', /(früher|später|verleg|verschieb|ausweich|woanders)/],
@@ -446,6 +541,125 @@ function parseCommand(text) {
 }
 
 if (typeof module !== 'undefined') module.exports = { speakable, PLAN, planT, situation, eta, answer, parseCommand, kmAtPlanTime, ascAt, eff, sunTimes, fmtT, trend, H, MIN };
+
+// Ernährung: Packliste, Lebensmittel-Datenbank, Verbrauch und Defizit (braucht logic.js)
+const PACK_DEFAULT = [
+  { id: 'n90h', name: 'Nrgy Drink 90, ½ Flasche', unit: '½ Flasche (750 ml mit 1,5 Portionen)', kh: 67, kcal: 270 },
+  { id: 'n90p', name: 'Nrgy Drink 90, 1 Portion', unit: '1 Portion (96 g Pulver)', kh: 90, kcal: 360 },
+  { id: 'd21', name: '2:1 Drink', unit: '1 Portion', kh: 30, kcal: 120 },
+  { id: 'gel', name: 'Nrgy Gel 45', unit: '1 Gel', kh: 45, kcal: 180 },
+  { id: 'bar', name: '2:1 Bar', unit: '1 Riegel', kh: 30, kcal: 175 },
+  { id: 'jel', name: '2:1 Jelly', unit: '1 Jelly', kh: 20, kcal: 80 },
+];
+
+// Ungefähre Werte typischer Portionen. per: 'st' = Stück/Portion, {g:100} = je 100 g, {ml:500} = je 0,5 l
+const FOOD_DB = [
+  [/snickers/, 'Snickers', 'st', 245, 30], [/\bmars\b/, 'Mars', 'st', 230, 35], [/twix/, 'Twix', 'st', 250, 32],
+  [/bounty/, 'Bounty', 'st', 270, 33], [/kitkat|kit kat/, 'KitKat', 'st', 210, 27], [/duplo|hanuta|kinder ?riegel/, 'Schokoriegel klein', 'st', 120, 13],
+  [/müsliriegel|muesliriegel|getreideriegel/, 'Müsliriegel', 'st', 120, 18], [/haribo|gummibär|fruchtgummi/, 'Fruchtgummi', { g: 100 }, 343, 77],
+  [/schokolade|schoki/, 'Schokolade', { g: 100 }, 540, 57], [/chips/, 'Chips', { g: 100 }, 530, 50], [/salzstangen|salzbrezel/, 'Salzstangen', { g: 100 }, 380, 77],
+  [/erdnüsse|erdnuss|nüsse|nuss/, 'Nüsse', { g: 100 }, 600, 12], [/kekse|keks|cookies/, 'Kekse', { g: 100 }, 480, 65],
+  [/cola zero|coke zero|cola light|wasser|mineralwasser/, 'ohne Kalorien', { ml: 500 }, 0, 0],
+  [/kofola/, 'Kofola', { ml: 500 }, 170, 42], [/cola|coke|pepsi/, 'Cola', { ml: 500 }, 210, 53], [/fanta|sprite|limo|limonade/, 'Limo', { ml: 500 }, 200, 50],
+  [/red ?bull|energy ?drink|monster/, 'Energydrink', { ml: 250 }, 112, 27], [/apfelschorle|saftschorle|schorle/, 'Apfelschorle', { ml: 500 }, 120, 28],
+  [/radler/, 'Radler', { ml: 500 }, 200, 40], [/bier/, 'Bier alkoholfrei', { ml: 500 }, 110, 24], [/eistee|ice ?tea/, 'Eistee', { ml: 500 }, 140, 34],
+  [/\bsaft\b|orangensaft|apfelsaft/, 'Saft', { ml: 500 }, 230, 52], [/kakao|schokomilch|kakaomilch/, 'Kakao', { ml: 500 }, 330, 50],
+  [/trinkjoghurt|joghurtdrink|actimel/, 'Trinkjoghurt', { ml: 250 }, 180, 30], [/milchreis/, 'Milchreis', 'st', 230, 36],
+  [/cappuccino|latte|milchkaffee/, 'Milchkaffee', 'st', 110, 10], [/kaffee|espresso/, 'Kaffee mit Zucker', 'st', 40, 8],
+  [/dürüm|durum|yufka/, 'Dürüm', 'st', 750, 75], [/döner|doner|kebab|kebap/, 'Döner', 'st', 700, 70],
+  [/pizzastück|pizza ?stück|stück pizza/, 'Pizzastück', 'st', 280, 33], [/pizza/, 'Pizza', 'st', 900, 110],
+  [/big ?mac/, 'Big Mac', 'st', 500, 42], [/cheeseburger/, 'Cheeseburger', 'st', 300, 32], [/burger/, 'Burger', 'st', 550, 45],
+[/schnitzel/, 'Schnitzel mit Beilage', 'st', 1000, 85], [/currywurst/, 'Currywurst mit Pommes', 'st', 850, 70],
+  [/bratwurst|wurstsemmel|würstchen/, 'Bratwurst im Brötchen', 'st', 450, 35], [/leberkäs|leberkas|fleischkäse/, 'Leberkässemmel', 'st', 450, 35],
+  [/pierogi|piroggen/, 'Pierogi (Portion)', 'st', 550, 75], [/smažený|smazeny|käse paniert|gebackener käse/, 'Gebackener Käse mit Pommes', 'st', 1000, 70],
+  [/pommes|fritten/, 'Pommes', 'st', 450, 55],
+  [/nudeln|pasta|spaghetti/, 'Nudeln mit Soße', 'st', 700, 100], [/reis(gericht)?\b/, 'Reisgericht', 'st', 650, 95],
+  [/gulasch/, 'Gulasch mit Knödel', 'st', 750, 70], [/knödel|knedliky|knedlíky/, 'Knödel (Portion)', 'st', 300, 55],
+  [/kaiserschmarrn/, 'Kaiserschmarrn', 'st', 700, 90], [/strudel/, 'Apfelstrudel', 'st', 300, 40], [/kuchen|torte/, 'Kuchen (Stück)', 'st', 350, 45],
+  [/berliner|krapfen|donut|kreppel/, 'Berliner', 'st', 300, 40], [/schokocroissant|pain au chocolat/, 'Schokocroissant', 'st', 300, 33], [/croissant|hörnchen/, 'Croissant', 'st', 230, 26],
+  [/butterbrezel|butterbreze/, 'Butterbrezel', 'st', 320, 45], [/brezel|breze/, 'Brezel', 'st', 220, 45], [/franzbrötchen|zimtschnecke|plunder/, 'Plunderteilchen', 'st', 400, 50],
+  [/brötchen|semmel|sandwich|baguette/, 'Belegtes Brötchen', 'st', 330, 40], [/toast|brot(scheibe)?\b/, 'Brot mit Belag', 'st', 200, 25],
+  [/banane/, 'Banane', 'st', 105, 27], [/apfel/, 'Apfel', 'st', 80, 20], [/rosinen|datteln|trockenobst/, 'Trockenobst', { g: 100 }, 300, 70],
+  [/magnum|eis am stiel|eis/, 'Eis', 'st', 260, 25], [/joghurt/, 'Joghurt', 'st', 150, 20], [/kartoffelsalat/, 'Kartoffelsalat', 'st', 400, 35],
+  [/frühstück|fruhstuck|buffet/, 'Frühstück', 'st', 800, 90], [/abendessen|dinner/, 'Großes Abendessen', 'st', 1500, 160],
+  [/gel/, 'Gel (fremd)', 'st', 100, 25], [/riegel/, 'Energieriegel (fremd)', 'st', 200, 36],
+];
+
+const NUMW = { ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, halbe: 0.5, halber: 0.5, halbes: 0.5, halb: 0.5, viertel: 0.25, doppelte: 2, doppelt: 2 };
+// Menge vorne: "2 Snickers", "halbe Pizza", "0,5 l Cola", "300 ml Cola", "100 g Haribo", "1,5 Gel"
+function parseAmount(s) {
+  let m = s.match(/^(\d+(?:[.,]\d+)?)\s*(l|liter|ml|g|gramm)\b\s*(.*)$/);
+  if (m) { const v = parseFloat(m[1].replace(',', '.')); const u = m[2]; return { ml: u === 'l' || u === 'liter' ? v * 1000 : u === 'ml' ? v : null, g: u === 'g' || u === 'gramm' ? v : null, rest: m[3] }; }
+  m = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|×|stück|stk\.?|mal)?\s*(.*)$/);
+  if (m) return { n: parseFloat(m[1].replace(',', '.')), rest: m[2] };
+  m = s.match(/^(\S+)\s+(.*)$/);
+  if (m && NUMW[m[1]] != null) { const r = parseAmount(m[2]); return r.n != null ? { ...r, n: r.n * NUMW[m[1]] } : { ...r, n: NUMW[m[1]] * (r.n ?? 1) }; }
+  return { rest: s };
+}
+const norm = s => s.toLowerCase().replace(/[„“"!?.]/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Ein Teil der Eingabe -> Eintrag {name, qty, kh, kcal, unit, known}
+function matchPack(rest, pack) {
+  const r = norm(rest);
+  const keys = [
+    ['n90h', /(halbe|½)\s*flasche|flasche|nrgy ?drink|nrgy|drink 90|energy ?drink 90/], ['d21', /2:1 ?drink|zwei zu eins drink|elektrolyt/],
+    ['gel', /nrgy ?gel|gel 45|\bgels?\b/], ['bar', /2:1 ?bar|\bbars?\b|riegel/], ['jel', /jelly|jellies|gummi/],
+  ];
+  for (const p of pack) if (r === norm(p.name) || r.includes(norm(p.name))) return p;
+  for (const [id, re] of keys) { const p = pack.find(x => x.id === id); if (p && re.test(r)) return p; }
+  return null;
+}
+function parseFoodPart(text, pack) {
+  const s = norm(text);
+  if (!s) return null;
+  let a = parseAmount(s), qty = a.n ?? 1;
+  const rest = a.rest || s;
+  // "halbe Flasche" ist ein eigener Packlisten-Eintrag
+  const p = /flasche/.test(s) ? pack.find(x => x.id === 'n90h') : matchPack(rest, pack);
+  if (p && !/flasche/.test(s)) return { name: p.name, qty, kh: p.kh * qty, kcal: p.kcal * qty, known: true, pack: p.id };
+  if (p) { const n = /ganze|volle|1 flasche|eine flasche/.test(s) ? 2 : (a.n && !/halbe|½/.test(s) ? a.n * 2 : (/halbe|½/.test(s) ? 1 : 1)); return { name: p.name, qty: n, kh: p.kh * n, kcal: p.kcal * n, known: true, pack: p.id }; }
+  for (const [re, name, per, kcal, kh] of FOOD_DB) {
+    if (!re.test(rest)) continue;
+    let f = qty;
+    if (per !== 'st' && per.g && a.g != null) f = a.g / per.g;
+    else if (per !== 'st' && per.ml && a.ml != null) f = a.ml / per.ml;
+    else if (per !== 'st' && per.ml && a.g == null && a.ml == null) f = qty; // "2 Cola" = 2 × Standardportion
+    const unit = per === 'st' ? 'Stück' : per.g ? `${per.g} g` : `${per.ml / 1000} l`.replace('.', ',');
+    return { name, qty: f, kh: Math.round(kh * f), kcal: Math.round(kcal * f), known: true, unit };
+  }
+  return { name: text.trim(), qty, kh: null, kcal: null, known: false };
+}
+function parseFood(text, pack) {
+  return text.split(/,(?!\d)|\bund\b|\+|;/).map(x => parseFoodPart(x, pack)).filter(Boolean);
+}
+
+// Verbrauch (grob): mechanische Arbeit aus km und hm, ca. 1 kcal je kJ (Wirkungsgrad ~24 %),
+// dazu Grundumsatz während der Schlafstopps (1 kcal je kg und Stunde)
+const FLAT_KJ_PER_KM = 18; // im Pair mit Windschatten, aus Plan (~89 h Fahrzeit, ~175 W) und Strecke kalibriert
+const BIKE_GEAR_KG = 13.5;
+function burned(km, weight, now, arrivals = {}) {
+  if (km == null || !weight) return 0;
+  const climbKJ = 0.00981 * (weight + BIKE_GEAR_KG) * ascAt(km);
+  let kcal = (FLAT_KJ_PER_KM * km + climbKJ) * 1.0;
+  PLAN.stops.forEach((s, i) => {
+    if (km > s.km + 2) kcal += weight * (s.dep - s.arr) / H;
+    else if (Math.abs(km - s.km) <= 2 && arrivals[i] && now > arrivals[i]) kcal += weight * Math.min(now - arrivals[i], 10 * H) / H;
+  });
+  return kcal;
+}
+const rideHours = km => 0.03827 * km + 0.000875 * ascAt(km); // Fahrzeit laut Plan (mit Zuschlag)
+
+function nutrition(rider, km, now, arrivals) {
+  const log = rider.log || [];
+  const ate = log.reduce((a, e) => a + (e.kcal || 0), 0), kh = log.reduce((a, e) => a + (e.kh || 0), 0);
+  const hour = log.filter(e => now - e.t <= H && now >= e.t).reduce((a, e) => a + (e.kh || 0), 0);
+  const used = burned(km, rider.weight, now, arrivals);
+  const rh = km == null ? 0 : rideHours(km);
+  const last = log.length ? Math.max(...log.map(e => e.t)) : null;
+  return { ate, kh, hour, used, deficit: used - ate, rh, khTarget: [80 * rh, 90 * rh], last, unknown: log.filter(e => e.kcal == null).length };
+}
+
+if (typeof module !== 'undefined') module.exports = { PACK_DEFAULT, FOOD_DB, parseFood, parseFoodPart, burned, nutrition, rideHours };
 
 </script>
 <script>
@@ -465,7 +679,7 @@ const QS = [
   ['anstieg', 'Nächster Anstieg', 'wann, wie hoch'],
   ['ziel', 'Bis ins Ziel', 'Rest und Ankunft'],
   ['licht', 'Wann wird es dunkel?', 'oder wieder hell'],
-  ['essen', 'Wann zuletzt gegessen?', 'alle 20 Minuten'],
+  ['essen', 'Essen und Bilanz', 'zuletzt, KH, Defizit'],
   ['etappe', 'Hinweise zur Etappe', 'Läden, Schlüsselstellen'],
 ];
 $('grid').innerHTML = QS.map(([k, a, b]) => `<button type="button" data-q="${k}">${a}<small>${b}</small></button>`).join('') +
@@ -493,6 +707,7 @@ function show(a) {
 const notStarted = () => now() < PLAN.start.t - H && !S.test.on;
 function ask(q) {
   document.querySelectorAll('#grid button').forEach(b => b.classList.toggle('sel', b.dataset.q === q));
+  if (q === 'essen') return show(essenAnswer());
   if (S.km == null && !['essen', 'licht'].includes(q)) return show({ title: 'Erst den Kilometer setzen', big: 'km?', lines: ['Sag „km“ und die Zahl vom Garmin, z. B. „km 470“, oder trag sie unten ein.'], speak: 'Sag zuerst den Kilometer, zum Beispiel km 470.' });
   if (notStarted() && ['plan', 'puffer', 'schlaf', 'verlegen'].includes(q)) return show({ title: 'Noch vor dem Rennen', big: fmtT(PLAN.start.t), lines: ['Das Rennen startet am Samstag, 22.05. um 10:00. Bis dahin kannst du alles im Testmodus ausprobieren (unten in den Einstellungen).'], speak: 'Das Rennen startet am Samstag um 10 Uhr. Bis dahin geht alles im Testmodus.' });
   show(answer(q, state()));
@@ -517,8 +732,9 @@ function setKm(k) {
 function run(text) {
   const c = parseCommand(text);
   $('q').value = '';
+  if (c.type !== 'km' && c.type !== 'menu' && foodCommand(text)) return;
   if (c.type === 'km') { setKm(c.km); show({ title: 'Kilometer gesetzt', big: 'km ' + kmi(S.km), lines: [`Position km ${kmf(S.km)} um ${fmtClock(S.kmT)}. ${answer('plan', state()).lines[0]}`], speak: `Kilometer ${kmi(S.km)}. ${answer('plan', state()).lines[0]}` }); }
-  else if (c.type === 'ate') { S.lastMeal = now(); save(); render(); show({ title: 'Essen', big: fmtClock(S.lastMeal), lines: ['Eingetragen. Nächstes Essen in 20 Minuten.'], speak: 'Eingetragen. Nächstes Essen in 20 Minuten.' }); }
+  else if (c.type === 'ate') { setTab(S.me); say(`Was hast du gegessen? Antippen oder sagen, zum Beispiel zwei Gels.`); }
   else if (c.type === 'menu') { $('grid').scrollIntoView({ block: 'start' }); $('grid').querySelector('button').focus(); say('Wähle eine Frage: Plan, Puffer, Schlafstopp, Stopp verlegen, Anstieg, Ziel, Licht, Essen oder Etappe.'); }
   else if (c.type === 'q') ask(c.q);
   else { $('q').value = c.text; free(c.text); $('q').value = ''; }
@@ -537,7 +753,7 @@ function render() {
     el.classList.add(d > 5 * MIN ? 'late' : d < -5 * MIN ? 'early' : 'x'); }
   const age = S.kmT ? n - S.kmT : 0;
   $('stale').textContent = S.km != null && age > 30 * MIN ? `km-Stand von ${fmtClock(S.kmT)}, vor ${dur(age)}. Neuen km sagen, damit Prognosen stimmen.` : '';
-  $('meal').textContent = S.lastMeal ? `zuletzt ${fmtClock(S.lastMeal)} (vor ${dur(n - S.lastMeal)})` : '';
+  if (S.tab && S.tab !== 'race' && S.riders) renderRider();
   $('banner').textContent = S.test.on ? 'Testmodus: Uhrzeit ist vorgegeben' : '';
   drawProfile();
 }
@@ -557,6 +773,109 @@ function drawProfile() {
     ${S.km != null ? `<line x1="${x(k)}" x2="${x(k)}" y1="${top - 4}" y2="${h - bot}" stroke="#fff" stroke-width="2"/><circle cx="${x(k)}" cy="${y(eleAt(k))}" r="5" fill="#fff"/>` : ''}
     <text x="0" y="${h - 1}" fill="#aab0b6" font-size="11">0</text><text x="${w}" y="${h - 1}" fill="#aab0b6" font-size="11" text-anchor="end">${kmi(DATA.total)} km</text>`;
 }
+// ===== Ernährung je Fahrer =====
+const RIDERS = { christian: 'Christian', michael: 'Michael' };
+S.riders = Object.assign({ christian: { weight: 83.5, log: [] }, michael: { weight: null, log: [] } }, S.riders || {});
+for (const k in RIDERS) { S.riders[k].log = S.riders[k].log || []; }
+S.pack = S.pack && S.pack.length ? S.pack : PACK_DEFAULT.map(x => ({ ...x }));
+S.tab = S.tab || 'race'; S.me = S.me || 'christian';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const kc = n => Math.round(n).toLocaleString('de-DE');
+let pending = [];
+
+function setTab(t) {
+  S.tab = t; if (t !== 'race') S.me = t; save();
+  document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  document.getElementById('vRace').hidden = t !== 'race';
+  $('vRider').hidden = t === 'race';
+  document.getElementById('vMore').hidden = t !== 'race';
+  if (t !== 'race') { pending = []; $('preview').textContent = ''; renderRider(); }
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+function addFood(rk, items) {
+  const t = now();
+  items.forEach(it => S.riders[rk].log.push({ t, name: it.name, qty: it.qty, kcal: it.kcal, kh: it.kh, id: t + Math.random() }));
+  save(); renderRider();
+}
+function riderNut(rk) { return nutrition(S.riders[rk], S.km, now(), S.arrivals); }
+
+function renderRider() {
+  const rk = S.me, r = S.riders[rk], n = riderNut(rk), t = now();
+  $('nTitle').textContent = `${RIDERS[rk]}: Energie-Bilanz`;
+  $('weightLab').textContent = `Körpergewicht ${RIDERS[rk]} in kg`;
+  if (document.activeElement !== $('weight')) $('weight').value = r.weight ?? '';
+  if (!r.weight) { $('nBig').textContent = 'Gewicht fehlt'; $('nNote').textContent = 'Unten bei „Gewicht und Packliste“ eintragen, dann rechnet die App den Verbrauch.'; }
+  else if (S.km == null) { $('nBig').textContent = '–'; $('nNote').textContent = 'Im Reiter „Rennen“ den Kilometer setzen, dann rechnet die App den Verbrauch.'; }
+  else { $('nBig').textContent = n.deficit > 0 ? `−${kc(n.deficit)} kcal` : `+${kc(-n.deficit)} kcal`;
+    $('nNote').textContent = (n.deficit > 0 ? 'Defizit' : 'Überschuss') + ` bis km ${kmi(S.km)}, grobe Schätzung` + (n.unknown ? `. ${n.unknown} Einträge ohne Kalorien zählen nicht mit.` : '.'); }
+  $('nUsed').textContent = r.weight && S.km != null ? `≈ ${kc(n.used)} kcal` : '–';
+  $('nAte').textContent = `${kc(n.ate)} kcal`;
+  $('nHour').textContent = `${kc(n.hour)} g`;
+  const hb = $('nHourBar'); hb.style.width = Math.min(100, n.hour / 90 * 100) + '%'; hb.className = n.hour >= 80 ? 'ok' : '';
+  $('nKh').textContent = `${kc(n.kh)} g`;
+  $('nKhLab').textContent = n.rh ? `KH gesamt, Ziel ${kc(n.khTarget[0])}–${kc(n.khTarget[1])} g` : 'KH gesamt';
+  const kb = $('nKhBar'); kb.style.width = n.rh ? Math.min(100, n.kh / n.khTarget[1] * 100) + '%' : '0%'; kb.className = n.rh && n.kh >= n.khTarget[0] ? 'ok' : '';
+  const cnt = {}; r.log.forEach(e => { if (t - e.t <= H) cnt[e.name] = (cnt[e.name] || 0) + (e.qty || 1); });
+  $('packGrid').innerHTML = S.pack.map((p, i) => `<button type="button" data-i="${i}">${esc(p.name)}<small>${p.kh} g KH · ${p.kcal} kcal${cnt[p.name] ? ` · ${String(+cnt[p.name].toFixed(1)).replace('.', ',')}× in 1 h` : ''}</small></button>`).join('');
+  const last = [...r.log].sort((a, b) => b.t - a.t).slice(0, 40);
+  $('logList').innerHTML = last.length ? last.map(e => `<li><span class="t">${fmtClock(e.t)}</span><span>${esc((e.qty && e.qty !== 1 ? String(+e.qty.toFixed(2)).replace('.', ',') + '× ' : '') + e.name)}</span><span class="v">${e.kcal == null ? '? kcal' : kc(e.kcal) + ' kcal'} · ${e.kh == null ? '?' : kc(e.kh)} g</span><button type="button" data-del="${e.id}" aria-label="Eintrag löschen">×</button></li>`).join('') : '<li><span></span><span class="t">Noch nichts eingetragen.</span></li>';
+  $('packEdit').innerHTML = S.pack.map((p, i) => `<div class="pe"><input data-pe="${i}" data-f="name" value="${esc(p.name)}" aria-label="Name"><input data-pe="${i}" data-f="kh" type="number" inputmode="decimal" value="${p.kh}" aria-label="Kohlenhydrate"><input data-pe="${i}" data-f="kcal" type="number" inputmode="decimal" value="${p.kcal}" aria-label="Kalorien"><button type="button" data-pdel="${i}" aria-label="Eintrag entfernen">×</button></div>`).join('');
+}
+$('packGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const p = S.pack[+b.dataset.i];
+  addFood(S.me, [{ name: p.name, qty: 1, kcal: p.kcal, kh: p.kh }]); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 600); say(`${p.name} eingetragen.`); });
+$('logList').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; const r = S.riders[S.me]; r.log = r.log.filter(x => String(x.id) !== b.dataset.del); save(); renderRider(); });
+$('weight').addEventListener('change', e => { const v = parseFloat(e.target.value); S.riders[S.me].weight = v > 30 ? v : null; save(); renderRider(); });
+$('packEdit').addEventListener('change', e => { const i = e.target.dataset.pe; if (i == null) return; const f = e.target.dataset.f; S.pack[i][f] = f === 'name' ? e.target.value.trim() || S.pack[i].name : (parseFloat(e.target.value) || 0); save(); renderRider(); });
+$('packEdit').addEventListener('click', e => { const b = e.target.closest('[data-pdel]'); if (!b) return; S.pack.splice(+b.dataset.pdel, 1); save(); renderRider(); });
+$('packAdd').addEventListener('click', () => { S.pack.push({ id: 'x' + Date.now(), name: 'Neuer Eintrag', unit: '1 Portion', kh: 0, kcal: 0 }); save(); renderRider(); });
+$('packReset').addEventListener('click', () => { S.pack = PACK_DEFAULT.map(x => ({ ...x })); save(); renderRider(); });
+$('logClear').addEventListener('click', e => { const b = e.target; if (b.dataset.sure) { S.riders[S.me].log = []; save(); renderRider(); b.textContent = 'Einträge dieses Fahrers löschen'; delete b.dataset.sure; } else { b.dataset.sure = 1; b.textContent = 'Wirklich alle löschen?'; setTimeout(() => { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Einträge dieses Fahrers löschen'; } }, 4000); } });
+
+// Freie Eingabe: erst prüfen, dann übernehmen
+function showPreview() {
+  const box = $('preview');
+  if (!pending.length) { box.textContent = ''; return; }
+  box.innerHTML = pending.map((p, i) => `<div class="pr"><span>${esc((p.qty !== 1 ? String(+p.qty.toFixed(2)).replace('.', ',') + '× ' : '') + p.name)}${p.known ? '' : ' <small class="hint">unbekannt</small>'}</span>
+    <input data-pv="${i}" data-f="kcal" type="number" inputmode="decimal" placeholder="kcal" value="${p.kcal ?? ''}" aria-label="Kalorien"><input data-pv="${i}" data-f="kh" type="number" inputmode="decimal" placeholder="KH g" value="${p.kh ?? ''}" aria-label="Kohlenhydrate"></div>`).join('') +
+    `<div class="row"><button type="button" class="main" id="pvOk">Für ${RIDERS[S.me]} eintragen</button>${window.__estimate && pending.some(p => !p.known) ? '<button type="button" id="pvAsk">Claude schätzen lassen</button>' : ''}<button type="button" id="pvNo">Verwerfen</button></div>`;
+}
+$('preview').addEventListener('change', e => { const i = e.target.dataset.pv; if (i == null) return; const v = parseFloat(e.target.value); pending[i][e.target.dataset.f] = isFinite(v) ? v : null; });
+$('preview').addEventListener('click', async e => {
+  if (e.target.id === 'pvOk') { const items = pending; pending = []; addFood(S.me, items); $('preview').textContent = '';
+    const k = items.reduce((a, x) => a + (x.kcal || 0), 0), g = items.reduce((a, x) => a + (x.kh || 0), 0); say(`Eingetragen, etwa ${kc(k)} Kilokalorien und ${kc(g)} Gramm Kohlenhydrate.`); }
+  if (e.target.id === 'pvNo') { pending = []; $('preview').textContent = ''; }
+  if (e.target.id === 'pvAsk') { e.target.textContent = 'Claude schätzt …'; e.target.disabled = true;
+    for (const p of pending.filter(x => !x.known)) { try { const r = await window.__estimate(p.name, p.qty); if (r) { p.kcal = Math.round(r.kcal); p.kh = Math.round(r.kh); p.known = true; } } catch (err) {} }
+    showPreview(); }
+});
+$('foodForm').addEventListener('submit', e => { e.preventDefault(); const v = $('food').value.trim(); if (!v) return; pending = parseFood(v, S.pack); $('food').value = ''; showPreview(); });
+
+// Sprache: "2 Gels", "Michael Döner und Cola", "ein Snickers gegessen"
+function foodCommand(text) {
+  let s = norm(text), rk = S.me;
+  const m = s.match(/^(christian|michael)\b[:,]?\s*(.*)$/); if (m) { rk = m[1]; s = m[2]; }
+  s = s.replace(/\b(habe|hab|ich|wir|gerade|eben)\b/g, ' ').replace(/\b(gegessen|getrunken|eintragen|essen)\b\s*$/, '').trim();
+  if (!s || /^(wann|wie|was|wo|wieviel|wie viel)\b/.test(s)) return false;
+  const items = parseFood(s, S.pack);
+  if (!items.length || !items.every(x => x.known)) return false;
+  addFood(rk, items);
+  const k = items.reduce((a, x) => a + (x.kcal || 0), 0), g = items.reduce((a, x) => a + (x.kh || 0), 0);
+  const l = `${RIDERS[rk]}: ${items.map(x => (x.qty !== 1 ? String(+x.qty.toFixed(2)).replace('.', ',') + '× ' : '') + x.name).join(', ')}. Etwa ${kc(k)} kcal und ${kc(g)} g Kohlenhydrate.`;
+  show({ title: 'Eingetragen', big: `+${kc(k)} kcal`, lines: [l], speak: `Eingetragen für ${RIDERS[rk]}, etwa ${kc(k)} Kilokalorien.` });
+  return true;
+}
+function essenAnswer() {
+  const rk = S.me, r = S.riders[rk], n = riderNut(rk), t = now();
+  const ago = n.last ? t - n.last : null;
+  const l1 = ago == null ? `${RIDERS[rk]}: noch nichts eingetragen.` : `${RIDERS[rk]}: zuletzt vor ${dur(ago)} gegessen. In der letzten Stunde ${kc(n.hour)} g Kohlenhydrate, Ziel 80–90 g.`;
+  const l2 = r.weight && S.km != null ? `Bilanz bis km ${kmi(S.km)}: etwa ${kc(n.used)} kcal verbraucht, ${kc(n.ate)} kcal gegessen, ${n.deficit > 0 ? 'Defizit' : 'Überschuss'} etwa ${kc(Math.abs(n.deficit))} kcal.` : '';
+  const l3 = ago == null || ago > 20 * MIN ? 'Jetzt essen: alle 20 Minuten.' : `Nächstes Essen in ${dur(20 * MIN - ago)}.`;
+  return { title: 'Essen', big: ago == null ? '–' : dur(ago), lines: [l1, l2, l3].filter(Boolean), speak: [l1, l3].join(' ') };
+}
+setTab(S.tab);
+
 const ro = new ResizeObserver(drawProfile); ro.observe($('prof'));
 
 // Bedienung
@@ -567,7 +886,6 @@ $('hush').addEventListener('click', hush);
 document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { const v = parseFloat($('kmIn').value || S.km || 0) + +b.dataset.step; $('kmIn').value = Math.max(0, Math.min(DATA.total, v)); }));
 $('setKm').addEventListener('click', () => run('km ' + $('kmIn').value));
 $('kmIn').addEventListener('keydown', e => { if (e.key === 'Enter') run('km ' + $('kmIn').value); });
-$('ate').addEventListener('click', () => run('gegessen'));
 $('tts').checked = S.tts; $('tts').addEventListener('change', e => { S.tts = e.target.checked; save(); if (!S.tts) hush(); });
 $('testOn').checked = S.test.on;
 if (S.test.base) { const d = new Date(S.test.base); $('testT').value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
@@ -592,6 +910,13 @@ if (SR) {
     mic.classList.add('on'); try { rec.start(); } catch (e) { mic.classList.remove('on'); rec = null; }
   });
 }
+
+// Mikrofon auch im Ernährungs-Reiter
+if (SR) { const fm = $('foodMic'); fm.hidden = false; let rec2 = null;
+  fm.addEventListener('click', () => { if (rec2) { rec2.stop(); return; } hush(); rec2 = new SR(); rec2.lang = 'de-DE'; rec2.interimResults = true;
+    rec2.onresult = e => { let t = ''; for (const x of e.results) t += x[0].transcript; $('food').value = t; };
+    rec2.onend = () => { fm.classList.remove('on'); rec2 = null; if ($('food').value.trim()) $('foodForm').requestSubmit(); };
+    fm.classList.add('on'); try { rec2.start(); } catch (e) { fm.classList.remove('on'); rec2 = null; } }); }
 
 // GPS: auf die Strecke legen
 const LAT = undelta(DATA.lat), LON = undelta(DATA.lon);

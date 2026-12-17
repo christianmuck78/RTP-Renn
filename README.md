@@ -8,4 +8,6 @@ Installieren: https://christianmuck78.github.io/RTP-Renn/ öffnen
 - iPhone: Safari → Teilen → „Zum Home-Bildschirm“
 - Android: Chrome → Menü → „App installieren“
 
-Jedes Handy speichert Kilometer, Essens-Zeiten und Testmodus für sich.
+Reiter „Christian“ und „Michael“: Packliste antippen oder frei eingeben (z. B. „2 Snickers, halbe Pizza“), mit Kalorien, Kohlenhydraten und grob geschätztem Defizit.
+
+Jedes Handy speichert seine Eingaben für sich.
