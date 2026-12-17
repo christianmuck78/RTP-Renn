@@ -473,6 +473,20 @@ function answer(q, st) {
     return { title: 'Nächster Anstieg', big: `${kmi(c.km0 - km)} km`, lines: [l1, l2, c.note].filter(Boolean), speak: `${l1} ${l2}` };
   }
 
+  if (q === 'hm10') {
+    const k1 = Math.min(DATA.total, km + 10), len = k1 - km;
+    if (len < 0.5) { const l = 'Das Ziel ist weniger als einen Kilometer entfernt.'; return { title: 'Die nächsten 10 km', big: '–', lines: [l], speak: l }; }
+    const up = ascAt(k1) - ascAt(km), dn = Math.max(0, up - (eleAt(k1) - eleAt(km)));
+    // steilster Abschnitt über 500 m
+    let maxG = 0, at = km;
+    for (let k = km; k + 0.5 <= k1 + 1e-9; k += 0.25) { const g = (eleAt(k + 0.5) - eleAt(k)) / 5; if (g > maxG) { maxG = g; at = k; } }
+    const e = eta(km, d, k1, 0, now);
+    const l1 = `Auf den nächsten ${kmf(len)} km: ${hmf(up)} hm bergauf und ${hmf(dn)} hm bergab.`;
+    const l2 = maxG >= 3 ? `Steilstes Stück: etwa ${Math.round(maxG)} % bei km ${kmi(at)}, in ${kmf(at - km)} km.` : 'Kein steiles Stück dabei, höchstens 3 %.';
+    const l3 = `Von ${Math.round(eleAt(km))} m auf ${Math.round(eleAt(k1))} m, dort etwa ${fmtClock(e)}.`;
+    return { title: 'Die nächsten 10 km', big: `${hmf(up)} hm`, lines: [l1, l2, l3], speak: `${l1} ${l2}` };
+  }
+
   if (q === 'ziel') {
     const e = eta(km, d, DATA.total, 0, now), hm = ascAt(DATA.total) - ascAt(km);
     const l = `Noch ${kmi(DATA.total - km)} km und ${hmf(hm)} hm bis ins Ziel. Ankunft etwa ${fmtT(e)}.`;
@@ -529,6 +543,7 @@ function parseCommand(text) {
     ['schlaf', /(schlaf|hotel|unterkunft|übernacht|pension)/],
     ['puffer', /(puffer|zielzeit|zeitziel|reserve|luft)/],
     ['plan', /(plan|vorsprung|rückstand|hinterher|liegen wir|wie stehen)/],
+    ['hm10', /(nächsten? (10|zehn)|höhenmeter|\bhm\b|wie steil|steigung|wie hügelig|profil)/],
     ['anstieg', /(anstieg|berg|klettern|steig|pass\b|horn|rossfeld|loser)/],
     ['licht', /(dunkel|hell|sonne|licht|nacht)/],
     ['essen', /(essen|hunger|verpflegung)/],
@@ -684,6 +699,7 @@ const QS = [
   ['schlaf', 'Bis zum Schlafstopp', 'km, hm, Ankunft'],
   ['verlegen', 'Stopp früher oder später?', 'mit Ausweichorten'],
   ['anstieg', 'Nächster Anstieg', 'wann, wie hoch'],
+  ['hm10', 'Höhenmeter nächste 10 km', 'hoch, runter, steilstes Stück'],
   ['ziel', 'Bis ins Ziel', 'Rest und Ankunft'],
   ['licht', 'Wann wird es dunkel?', 'oder wieder hell'],
   ['essen', 'Essen und Bilanz', 'zuletzt, KH, Defizit'],
