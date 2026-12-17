@@ -11,3 +11,5 @@ Installieren: https://christianmuck78.github.io/RTP-Renn/ öffnen
 Reiter „Christian“ und „Michael“: Packliste antippen oder frei eingeben (z. B. „2 Snickers, halbe Pizza“), mit Kalorien, Kohlenhydraten und grob geschätztem Defizit.
 
 Jedes Handy speichert seine Eingaben für sich.
+
+Reiter „Verpflegung“: Wasserstellen, Bäckereien, Metzgereien, Imbisse, Restaurants, Tankstellen (dazu Supermarkt/Laden, Café, Friedhof mit Wasser) bis 300 m neben der Strecke, live aus OpenStreetMap geladen (Vorausschau und 50 km um die Kartenmitte, 3 Tage gemerkt). Karte mit eigener Position, Liste mit Entfernung und Öffnungszeit bei Ankunft. Sprachbefehl im Reiter Rennen: „nächste Bäckerei“, „wo ist Wasser“.

@@ -63,8 +63,8 @@ header{background:var(--road);color:var(--roadink);padding-top:max(14px,env(safe
 </header>
 <style>
 nav.tabs{position:sticky;top:0;z-index:5;background:var(--road);border-top:1px solid #2c3136}
-nav.tabs .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding-top:6px;padding-bottom:8px}
-nav.tabs button{background:transparent;color:#c9cdd1;font-weight:600;font-size:17px;border-radius:8px;min-height:44px}
+nav.tabs .wrap{display:flex;gap:4px;padding-top:6px;padding-bottom:8px}
+nav.tabs button{flex:1 1 auto;padding:0 6px;background:transparent;color:#c9cdd1;font-weight:600;font-size:16px;border-radius:8px;min-height:44px}
 nav.tabs button[aria-selected=true]{background:var(--roadink);color:var(--road)}
 .nsum{margin-top:14px;border-top:4px solid var(--red);padding-top:12px}
 .nsum .lab{font-size:15px;color:var(--soft);font-weight:600}
@@ -110,6 +110,7 @@ nav.tabs button[aria-selected=true]{background:var(--roadink);color:var(--road)}
   <button type="button" role="tab" data-tab="race" aria-selected="true">Rennen</button>
   <button type="button" role="tab" data-tab="christian" aria-selected="false">Christian</button>
   <button type="button" role="tab" data-tab="michael" aria-selected="false">Michael</button>
+  <button type="button" role="tab" data-tab="vp" aria-selected="false">Verpflegung</button>
 </div></nav>
 
 <div id="vRace">
@@ -218,6 +219,65 @@ nav.tabs button[aria-selected=true]{background:var(--roadink);color:var(--road)}
     </div>
   </details>
   <p class="hint" style="margin-top:14px">Verbrauch geschätzt aus Christians langen Fahrten 2024–2026 (552 Stunden mit Leistung und Temperatur): je km 18,4 kJ bei 15 °C, pro Grad kälter 0,12 kJ mehr, je Höhenmeter 0,6 kJ (für Michael nach Gewicht umgerechnet), im Pair 8 % weniger auf den km-Anteil, 1,09 kcal je kJ, dazu der Grundumsatz in den Schlafstopps. Die Temperatur kommt unterwegs vom Wetterdienst am GPS-Standort, sonst gelten 12 °C. Jeder Eintrag merkt sich den Kilometer.</p>
+</div>
+
+<style>
+#vVp .sec:first-child{margin-top:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:var(--card);border:2px solid transparent;min-height:44px;padding:0 12px;font-weight:600;font-size:16px;border-radius:22px;display:inline-flex;align-items:center;gap:6px}
+.chips button[aria-pressed=true]{border-color:var(--ink);background:var(--bg)}
+.chips button[aria-pressed=false]{color:var(--soft)}
+.chips button i{font-style:normal}
+.chips button small{font-weight:500;color:var(--soft);font-size:14px}
+.chips.seg button[aria-pressed=true]{background:var(--road);color:var(--roadink);border-color:var(--road)}
+.vplab{font-size:14px;color:var(--soft);font-weight:600;margin:10px 2px 4px}
+#vpNext{margin-top:14px;border-top:4px solid var(--red);padding-top:12px}
+#vpNext .lab{font-size:15px;color:var(--soft);font-weight:600}
+#vpNext .num{font-size:clamp(36px,10vw,52px);margin:2px 0}
+#vpNext p{margin:0;font-size:16px}
+.maprow{display:flex;gap:8px;margin-top:14px}
+.maprow button{flex:1;background:var(--card);font-weight:600;min-height:44px}
+#vpMap{height:min(62vh,520px);margin-top:8px;border-radius:12px;overflow:hidden;background:var(--card);z-index:0}
+#vpMapNote{font-size:14px;color:var(--soft);margin:6px 2px 0;min-height:1em}
+.vpi{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.vpme{width:18px;height:18px;border-radius:50%;background:#2f7fd8;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,127,216,.25)}
+.leaflet-popup-content{font:15px/1.4 Barlow,system-ui,sans-serif;margin:10px 12px}
+.leaflet-popup-content b{font-size:16px}
+.leaflet-popup-content a{display:inline-block;margin-top:6px;font-weight:600}
+#vpList{list-style:none;margin:0;padding:0}
+#vpList li{border-bottom:1px solid var(--line)}
+#vpList button{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;background:transparent;text-align:left;padding:8px 0;border-radius:0}
+#vpList .e{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px}
+#vpList .n{display:block;font-weight:600;font-size:17px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vpList .m{display:block;font-size:14px;color:var(--soft);line-height:1.3}
+#vpList .d{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;font-size:22px;text-align:right;line-height:1}
+#vpList .d small{display:block;font-family:Barlow,sans-serif;font-weight:500;font-size:13px;color:var(--soft)}
+.oh-open{color:var(--ok);font-weight:600}.oh-closed{color:var(--red);font-weight:600}
+#vpMore{margin-top:8px}
+</style>
+<div class="wrap" id="vVp" hidden>
+  <section id="vpNext" aria-live="polite">
+    <div class="lab" id="vpNextT">Nächste Verpflegung</div>
+    <div class="num" id="vpNextBig">–</div>
+    <p id="vpNextL"></p>
+  </section>
+
+  <h2 class="sec">Was suchst du?</h2>
+  <div class="chips" id="vpCats" role="group" aria-label="Arten von Verpflegung"></div>
+  <div class="vplab">Neben der Strecke höchstens</div>
+  <div class="chips seg" id="vpOff" role="group" aria-label="Abstand zur Strecke"></div>
+  <div class="vplab">Vorausschau</div>
+  <div class="chips seg" id="vpAhead" role="group" aria-label="Wie weit voraus"></div>
+
+  <div class="maprow"><button type="button" id="vpMe">Meine Position</button><button type="button" id="vpFit">Strecke voraus</button></div>
+  <div id="vpMap" role="region" aria-label="Karte mit Verpflegung und eigener Position"></div>
+  <p id="vpMapNote"></p>
+  <div class="row" style="align-items:center"><span id="vpLoad" class="hint" style="margin:0;flex:1"></span><button type="button" id="vpReload">Neu laden</button></div>
+
+  <h2 class="sec" id="vpListT">Vor dir</h2>
+  <ul id="vpList"></ul>
+  <div class="row" id="vpMore"></div>
+  <p class="hint" id="vpSrc" style="margin-top:14px"></p>
 </div>
 
 <style>
@@ -753,6 +813,7 @@ function setKm(k) {
   save(); render();
 }
 function run(text) {
+  if (window.vpReady && vpCommand(text)) { $('q').value = ''; return; }
   const c = parseCommand(text);
   $('q').value = '';
   if (c.type !== 'km' && c.type !== 'menu' && foodCommand(text)) return;
@@ -777,7 +838,8 @@ function render() {
   const age = S.kmT ? n - S.kmT : 0;
   $('stale').textContent = S.km != null && age > 30 * MIN ? `Position von ${fmtClock(S.kmT)}, vor ${dur(age)}.` + (S.gps ? ' GPS wartet auf Empfang.' : ' GPS einschalten oder km sagen.') : '';
   if (S.temps && S.temps.length) { const x = S.temps[S.temps.length - 1]; $('tempNow').textContent = `${Math.round(x.T)} °C um ${fmtClock(x.t)}`; }
-  if (S.tab && S.tab !== 'race' && S.riders) renderRider();
+  if (S.riders && S.riders[S.tab]) renderRider();
+  if (S.tab === 'vp' && window.vpReady) vpRender();
   $('banner').textContent = S.test.on ? 'Testmodus: Uhrzeit ist vorgegeben' : '';
   drawProfile();
 }
@@ -811,12 +873,15 @@ const kc = n => Math.round(n).toLocaleString('de-DE');
 let pending = [];
 
 function setTab(t) {
-  S.tab = t; if (t !== 'race') S.me = t; save();
+  const rider = t === 'christian' || t === 'michael';
+  S.tab = t; if (rider) S.me = t; save();
   document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.getElementById('vRace').hidden = t !== 'race';
-  $('vRider').hidden = t === 'race';
+  $('vRider').hidden = !rider;
+  $('vVp').hidden = t !== 'vp';
   document.getElementById('vMore').hidden = t !== 'race';
-  if (t !== 'race') { pending = []; $('preview').textContent = ''; renderRider(); }
+  if (rider) { pending = []; $('preview').textContent = ''; renderRider(); }
+  if (t === 'vp') setTimeout(() => { vpRender(); vpInitMap(); vpLoad(); }, 0);
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -980,6 +1045,7 @@ function gpsOn(on) {
   if (!navigator.geolocation) { $('gpsInfo').textContent = 'GPS gibt es hier nicht.'; return; }
   $('gpsInfo').textContent = 'suche GPS …';
   watch = navigator.geolocation.watchPosition(p => {
+    if (window.vpReady) vpPos(p);
     const s = snap(p.coords.latitude, p.coords.longitude);
     if (s.off) { $('gpsInfo').textContent = `${(s.off / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km neben der Strecke, km bleibt`; return; }
     $('gpsInfo').textContent = `GPS ${fmtClock(Date.now())}, ${Math.round(s.d)} m zur Strecke`;
@@ -993,6 +1059,395 @@ function gpsOn(on) {
 $('gpsBtn').hidden = false;
 $('gpsBtn').addEventListener('click', () => gpsOn(!S.gps));
 if (S.gps) gpsOn(true);
+
+// ---------- Reiter „Verpflegung“: Orte aus OpenStreetMap entlang der Strecke ----------
+const VPC = [
+  ['wasser', 'Wasserstelle', '💧', '#2f7fd8', /wasser|trinkwasser|brunnen/],
+  ['baeckerei', 'Bäckerei', '🥐', '#c98a2b', /b(ä|ae)cker|backwaren|semmel|brötchen/],
+  ['metzgerei', 'Metzgerei', '🥩', '#b23a3a', /metzger|fleischer|schlachter/],
+  ['imbiss', 'Imbiss', '🌭', '#e07b20', /imbiss|imbiß|döner|doner|kebab|fast ?food|pommes|pizza/],
+  ['restaurant', 'Restaurant', '🍽️', '#7a4fb5', /restaurant|gasthaus|gasthof|wirtshaus|kneipe|essen gehen|abendessen/],
+  ['tankstelle', 'Tankstelle', '⛽', '#3a7d44', /tankstelle|tanke/],
+  ['supermarkt', 'Supermarkt / Laden', '🛒', '#1f8f8f', /supermarkt|laden|einkaufen|lebensmittel|potraviny|sklep/],
+  ['cafe', 'Café', '☕', '#8a6a4a', /caf(é|e)|kaffee|kuchen/],
+  ['friedhof', 'Friedhof (Wasser)', '🪦', '#6b7280', /friedhof/],
+];
+const VPI = Object.fromEntries(VPC.map((c, i) => [c[0], i]));
+S.vp = Object.assign({ cats: ['wasser', 'baeckerei', 'metzgerei', 'imbiss', 'restaurant', 'tankstelle', 'supermarkt'], off: 150, ahead: 25 }, S.vp || {});
+let VP = null, vpMap = null, vpLayer = null, vpMe = null, vpAcc = null, vpRouteAhead = null, vpShown = 40, vpMarkers = {};
+let POS = null; // letzte GPS-Position {lat, lon, acc, t}
+
+// --- Öffnungszeiten (OSM opening_hours, die üblichen Formen) ---
+const WD = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'], WDDE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const ohCache = new Map();
+function ohParse(s) {
+  if (ohCache.has(s)) return ohCache.get(s);
+  let res = null;
+  try { res = ohParse1(s); } catch (e) { res = null; }
+  ohCache.set(s, res); return res;
+}
+function ohParse1(s) {
+  s = (s || '').trim();
+  if (!s) return null;
+  if (/^24\/7$/.test(s) || /^Mo-Su 00:00-24:00$/.test(s)) return { all: true };
+  const week = [null, null, null, null, null, null, null]; // je Tag Liste [von, bis] in Minuten
+  const rules = s.split(/\s*;\s*|(?<=\d)\s*,\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)\b)/).filter(Boolean);
+  for (let r of rules) {
+    r = r.replace(/"[^"]*"/g, '').trim();
+    // Monate: Regel nur, wenn Mai drin ist
+    const mm = r.match(/^((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?(?:,(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:-(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?)*)\s*:?\s*/);
+    if (mm) {
+      const inMay = mm[1].split(',').some(x => { const [a, b] = x.split('-').map(m => MON.indexOf(m)); return b == null ? a === 4 : (a <= b ? a <= 4 && 4 <= b : 4 >= a || 4 <= b); });
+      if (!inMay) continue;
+      r = r.slice(mm[0].length);
+    }
+    const m = r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)(?:\s*,\s*(?:(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?))*)?\s*(.*)$/);
+    if (!m) return null;
+    let days = [];
+    if (m[1]) {
+      m[1].split(/\s*,\s*/).forEach(x => {
+        if (x === 'PH' || x === 'SH') return;
+        const [a, b] = x.split('-').map(d => WD.indexOf(d));
+        if (b == null || b < 0) days.push(a); else for (let d = a; ; d = (d + 1) % 7) { days.push(d); if (d === b) break; }
+      });
+      if (!days.length) continue; // nur Feiertage
+    } else days = [0, 1, 2, 3, 4, 5, 6];
+    const rest = m[2].trim();
+    let iv;
+    if (/^(off|closed)$/i.test(rest)) iv = [];
+    else if (/^(open)?$/i.test(rest) && m[1]) iv = [[0, 1440]];
+    else {
+      const parts = rest.split(/\s*,\s*/);
+      iv = [];
+      for (const p of parts) {
+        const t = p.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\+?$/);
+        if (!t) return null;
+        let a = +t[1] * 60 + +t[2], b = +t[3] * 60 + +t[4];
+        if (b <= a) b += 1440;
+        iv.push([a, b]);
+      }
+    }
+    days.forEach(d => { week[d] = iv; });
+  }
+  return { week: week.map(x => x || []) };
+}
+// Zeit in Ortszeit (Sommerzeit +02:00, alle Länder der Strecke)
+const loc = t => { const d = new Date(t + 2 * H); return { wd: (d.getUTCDay() + 6) % 7, min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+const hm = m => m === 1440 ? '24:00' : `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+// {open: true|false|null, txt}
+function ohAt(s, t) {
+  const o = ohParse(s);
+  if (!o) return { open: null, txt: s ? 'Zeiten: ' + s : '' };
+  if (o.all) return { open: true, txt: '24 h offen' };
+  const { wd, min } = loc(t);
+  const W = o.week, prev = (wd + 6) % 7;
+  for (const [a, b] of W[wd]) if (min >= a && min < b) return { open: true, txt: `offen bis ${hm(b)}` };
+  for (const [a, b] of W[prev]) if (b > 1440 && min < b - 1440) return { open: true, txt: `offen bis ${hm(b)}` };
+  // nächste Öffnung
+  for (let k = 0; k < 7; k++) {
+    const d = (wd + k) % 7;
+    const nx = W[d].filter(([a]) => k > 0 || a > min).sort((x, y) => x[0] - y[0])[0];
+    if (nx) return { open: false, txt: `zu, öffnet ${k === 0 ? '' : k === 1 ? 'morgen ' : WDDE[d] + ' '}${hm(nx[0])}` };
+  }
+  return { open: false, txt: 'zu' };
+}
+
+// --- Position und Zeit bei Ankunft ---
+const vpRacing = () => S.km != null && !notStarted();
+const vpK0 = () => S.km ?? 0;
+function vpEta(km) {
+  if (vpRacing()) return now() + Math.max(0, planT(km) - planT(S.km));
+  return planT(km);
+}
+// Orte live aus OpenStreetMap (Overpass): Strecke in 5-km-Blöcken, geladen für die Vorausschau
+// und für alle Streckenteile bis 50 km um den Kartenmittelpunkt. Zwischenspeicher 3 Tage auf dem Handy.
+const VP_MAX = 300, BLK = 20; // 20 Punkte à 0,25 km = 5 km
+const NB = Math.ceil((N - 1) / BLK);
+const OVP = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const VPKEY = 'rtp-renn-vp-cache';
+let vpCache = {}; try { vpCache = JSON.parse(localStorage.getItem(VPKEY) || '{}'); } catch (e) {}
+const vpCacheOk = b => vpCache[b] && Date.now() - vpCache[b].t < 3 * 24 * H;
+let vpBusy = false, vpErr = '', vpWant = null;
+function vpCat(t) {
+  const a = t.amenity, s = t.shop;
+  if (a === 'drinking_water' || a === 'water_point') return 0;
+  if (t.man_made === 'water_tap' && t.drinking_water !== 'no') return 0;
+  if (t.natural === 'spring' && t.drinking_water === 'yes') return 0;
+  if (s === 'bakery' || s === 'pastry') return 1;
+  if (s === 'butcher') return 2;
+  if (a === 'fast_food') return 3;
+  if (['restaurant', 'pub', 'biergarten', 'food_court'].includes(a)) return 4;
+  if (a === 'fuel') return 5;
+  if (['supermarket', 'convenience', 'general'].includes(s)) return 6;
+  if (a === 'cafe') return 7;
+  if (a === 'grave_yard' || t.landuse === 'cemetery') return 8;
+  return -1;
+}
+function vpBox(b) {
+  let s = 90, w = 180, n = -90, e = -180;
+  for (let i = b * BLK; i <= Math.min(N - 1, b * BLK + BLK); i++) { const la = LAT[i] / 1e5, lo = LON[i] / 1e5; s = Math.min(s, la); n = Math.max(n, la); w = Math.min(w, lo); e = Math.max(e, lo); }
+  return `(${(s - 0.0042).toFixed(5)},${(w - 0.0066).toFixed(5)},${(n + 0.0042).toFixed(5)},${(e + 0.0066).toFixed(5)})`;
+}
+async function vpFetch(blocks) {
+  const st = blocks.map(vpBox).map(b => `nwr${b}[amenity~"^(drinking_water|water_point|fast_food|restaurant|pub|biergarten|food_court|fuel|cafe|grave_yard)$"];nwr${b}[shop~"^(bakery|pastry|butcher|supermarket|convenience|general)$"];node${b}[man_made=water_tap];node${b}[natural=spring][drinking_water=yes];way${b}[landuse=cemetery];`);
+  const q = `[out:json][timeout:60];(${st.join('')});out center tags;`;
+  let last;
+  for (const url of OVP) {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 45000);
+    try {
+      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+      clearTimeout(to);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return (await r.json()).elements;
+    } catch (e) { clearTimeout(to); last = e; }
+  }
+  throw last || new Error('Overpass');
+}
+// Orte zu Einträgen je Vorbeifahrt (km, Abstand) machen
+function vpBuild() {
+  const els = new Map();
+  Object.values(vpCache).forEach(c => c.e.forEach(x => els.set(x[0], x)));
+  const out = [], M = VP_MAX;
+  els.forEach(([id, la, lo, c, name, oh]) => {
+    const cl = Math.cos(la * Math.PI / 180), y = la * 1e5, x = lo * 1e5, d = i => Math.hypot(LAT[i] - y, (LON[i] - x) * cl) * 1.112;
+    const lim = M * 1.5 / 1.112;
+    let cur = null; const runs = [];
+    for (let i = 0; i < N; i++) {
+      if (Math.abs(LAT[i] - y) > lim || Math.abs(LON[i] - x) * cl > lim) { if (cur) { runs.push(cur); cur = null; } continue; }
+      const di = d(i);
+      if (di <= M * 1.2) { if (cur && i - cur.last <= 4) { cur.last = i; if (di < cur.d) { cur.d = di; cur.i = i; } } else { if (cur) runs.push(cur); cur = { i, d: di, last: i }; } }
+    }
+    if (cur) runs.push(cur);
+    runs.forEach(r => {
+      let best = r.d; // Abstand zum Streckenstück statt zum Punkt
+      for (const j of [r.i - 1, r.i]) { if (j < 0 || j >= N - 1) continue;
+        const ay = LAT[j], ax = LON[j] * cl, vy = LAT[j + 1] - ay, vx = LON[j + 1] * cl - ax, L2 = vy * vy + vx * vx || 1;
+        const f = Math.max(0, Math.min(1, ((y - ay) * vy + (x * cl - ax) * vx) / L2));
+        best = Math.min(best, Math.hypot(ay + f * vy - y, ax + f * vx - x * cl) * 1.112); }
+      if (best <= M) out.push({ km: Math.round(r.i * STEP * 10) / 10, off: Math.round(best), c, lat: la, lon: lo, name, oh });
+    });
+  });
+  out.sort((a, b) => a.km - b.km || a.off - b.off);
+  out.forEach((p, i) => p.id = i);
+  VP = out;
+}
+// Welche Blöcke braucht die Anzeige gerade?
+function vpNeeded() {
+  const need = new Set(), k0 = vpK0();
+  const b0 = Math.max(0, Math.floor((k0 - 1) / 5)), b1 = Math.min(NB - 1, Math.floor((k0 + S.vp.ahead) / 5));
+  for (let b = b0; b <= b1; b++) need.add(b);
+  if (vpMap && vpMap.getZoom() >= 9) {
+    const c = vpMap.getCenter(), cl = Math.cos(c.lat * Math.PI / 180), y = c.lat * 1e5, x = c.lng * 1e5, R = 50000 / 1.112;
+    const near = [];
+    for (let b = 0; b < NB; b++) { let dm = 1e12; for (let i = b * BLK; i <= Math.min(N - 1, b * BLK + BLK); i += 4) dm = Math.min(dm, Math.hypot(LAT[i] - y, (LON[i] - x) * cl)); if (dm < R) near.push([dm, b]); }
+    near.sort((a, b) => a[0] - b[0]).slice(0, 40).forEach(([, b]) => need.add(b));
+  }
+  return [...need].filter(b => !vpCacheOk(b));
+}
+async function vpLoad() {
+  if (vpBusy) { vpWant = true; return; }
+  const miss = vpNeeded();
+  if (!miss.length) { if (!VP) { vpBuild(); vpRender(); } return; }
+  if (!navigator.onLine) { vpErr = 'Kein Netz: Orte werden geladen, sobald wieder Empfang da ist.'; if (!VP) vpBuild(); vpRender(); return; }
+  vpBusy = true; vpErr = ''; vpNote();
+  try {
+    for (let k = 0; k < miss.length; k += 15) {
+      const part = miss.slice(k, k + 15), els = await vpFetch(part);
+      const got = [];
+      els.forEach(e => { const t = e.tags || {}, c = vpCat(t); if (c < 0) return;
+        const la = e.lat ?? (e.center && e.center.lat), lo = e.lon ?? (e.center && e.center.lon); if (la == null) return;
+        got.push([e.type[0] + e.id, la, lo, c, t.name || t.brand || t.operator || '', c === 0 && t.seasonal ? 'saisonal: ' + t.seasonal : (t.opening_hours || '')]); });
+      const t = Date.now();
+      part.forEach(b => { vpCache[b] = { t, e: [] }; });
+      // Orte beim ersten Block der Abfrage speichern; die Blöcke einer Abfrage werden nur gemeinsam gelöscht
+      got.forEach(g => { vpCache[part[0]].e.push(g); });
+      vpBuild(); vpRender();
+    }
+    // Speicher klein halten: höchstens 150 Blöcke
+    const ks = Object.keys(vpCache).sort((a, b) => vpCache[b].t - vpCache[a].t);
+    const old = new Set(ks.slice(150).map(k => vpCache[k].t));
+    Object.keys(vpCache).forEach(k => { if (old.has(vpCache[k].t)) delete vpCache[k]; });
+    try { localStorage.setItem(VPKEY, JSON.stringify(vpCache)); } catch (e) { vpCache = {}; }
+  } catch (e) {
+    vpErr = 'OpenStreetMap antwortet gerade nicht. „Neu laden“ tippen oder später nochmal.';
+  }
+  vpBusy = false; vpNote(); if (!VP) { vpBuild(); vpRender(); }
+  if (vpWant) { vpWant = false; vpLoad(); }
+}
+function vpNote() {
+  const n = Object.keys(vpCache).length;
+  $('vpLoad').textContent = vpBusy ? 'lade Orte aus OpenStreetMap …' : vpErr || (VP ? `${n * 5} km Strecke geladen` : '');
+  $('vpReload').hidden = vpBusy;
+}
+$('vpReload').addEventListener('click', () => { const k0 = vpK0();
+  for (let b = Math.max(0, Math.floor((k0 - 1) / 5)); b <= Math.min(NB - 1, Math.floor((k0 + S.vp.ahead) / 5)); b++) delete vpCache[b];
+  vpLoad(); });
+$('vpSrc').textContent = 'Daten live von OpenStreetMap (Mitwirkende), bis 300 m neben der Strecke; geladen wird die Vorausschau und alles bis 50 km um die Kartenmitte, gemerkt für 3 Tage. ' +
+  'Öffnungszeiten so gut wie in OSM eingetragen; „bei Ankunft“ rechnet mit dem Plan-Tempo ab deiner Position. Feiertag Do 27.05. (Fronleichnam): in Polen haben viele Läden zu. Friedhöfe haben fast immer einen Wasserhahn.';
+
+function vpFiltered() {
+  if (!VP) return [];
+  const on = new Set(S.vp.cats.map(c => VPI[c]));
+  return VP.filter(p => on.has(p.c) && p.off <= S.vp.off);
+}
+function vpAheadList() {
+  const k0 = vpK0() - 0.3, k1 = vpK0() + S.vp.ahead;
+  return vpFiltered().filter(p => p.km >= k0 && p.km <= k1);
+}
+const vpName = p => p.name || VPC[p.c][1];
+const vpOffTxt = p => p.off < 25 ? 'direkt an der Strecke' : `${Math.round(p.off / 10) * 10} m neben der Strecke`;
+function vpStatus(p) {
+  if (p.c === 0 || p.c === 8) return { open: null, txt: p.oh || '' };
+  const t = vpEta(p.km), o = ohAt(p.oh, t);
+  const when = vpRacing() ? `bei Ankunft ca. ${fmtClock(t)}` : `laut Plan ${fmtT(t)}`;
+  if (o.open == null) return { open: null, txt: o.txt ? `${when}; ${o.txt}` : 'keine Öffnungszeiten eingetragen' };
+  return { open: o.open, txt: `${when}: ${o.txt}` };
+}
+
+function vpRenderControls() {
+  const ahead = VP ? vpAheadList() : [];
+  const cnt = VPC.map(() => 0); ahead.forEach(p => cnt[p.c]++);
+  // Zählen ohne Kategorie-Filter, damit man sieht, was es gäbe
+  if (VP) { cnt.fill(0); const k0 = vpK0() - 0.3, k1 = vpK0() + S.vp.ahead; VP.forEach(p => { if (p.off <= S.vp.off && p.km >= k0 && p.km <= k1) cnt[p.c]++; }); }
+  $('vpCats').innerHTML = VPC.map(([k, l, e], i) => `<button type="button" data-c="${k}" aria-pressed="${S.vp.cats.includes(k)}"><i>${e}</i>${l}${VP ? ` <small>${cnt[i]}</small>` : ''}</button>`).join('');
+  $('vpOff').innerHTML = [[50, 'direkt (50 m)'], [150, '150 m'], [300, '300 m']].map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${S.vp.off === v}">${l}</button>`).join('');
+  $('vpAhead').innerHTML = [10, 25, 50, 100].map(v => `<button type="button" data-v="${v}" aria-pressed="${S.vp.ahead === v}">${v} km</button>`).join('');
+}
+$('vpCats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.c;
+  S.vp.cats = S.vp.cats.includes(k) ? S.vp.cats.filter(x => x !== k) : [...S.vp.cats, k]; save(); vpShown = 40; vpRender(); });
+$('vpOff').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.vp.off = +b.dataset.v; save(); vpRender(); });
+$('vpAhead').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.vp.ahead = +b.dataset.v; save(); vpShown = 40; vpRender(); vpFitAhead(); vpLoad(); });
+
+function vpRender() {
+  vpRenderControls();
+  if (!VP) { $('vpNextBig').textContent = '…'; $('vpNextL').textContent = 'Lade Orte aus OpenStreetMap …'; vpLoad(); return; }
+  const list = vpAheadList(), k0 = vpK0();
+  // Kopf: nächste Möglichkeit
+  const nx = list.find(p => p.km >= k0 - 0.3);
+  $('vpNextT').textContent = S.km == null ? 'Ab dem Start (GPS aus)' : `Ab km ${kmf(k0)}`;
+  if (!S.vp.cats.length) { $('vpNextBig').textContent = '–'; $('vpNextL').textContent = 'Oben mindestens eine Art auswählen.'; }
+  else if (!nx) { $('vpNextBig').textContent = `nichts in ${S.vp.ahead} km`; $('vpNextL').textContent = 'Vorausschau erhöhen oder mehr Abstand zur Strecke erlauben.'; }
+  else { const st = vpStatus(nx);
+    $('vpNextBig').textContent = `${VPC[nx.c][2]} in ${kmf(Math.max(0, nx.km - k0))} km`;
+    $('vpNextL').innerHTML = `<b>${esc(vpName(nx))}</b> · ${VPC[nx.c][1]} · ${vpOffTxt(nx)}${st.txt ? `<br><span class="${st.open === true ? 'oh-open' : st.open === false ? 'oh-closed' : ''}">${esc(st.txt)}</span>` : ''}`; }
+  $('vpListT').textContent = `Vor dir: ${list.length} ${list.length === 1 ? 'Ort' : 'Orte'} in ${S.vp.ahead} km`;
+  $('vpList').innerHTML = list.slice(0, vpShown).map(p => { const st = vpStatus(p), c = VPC[p.c];
+    return `<li><button type="button" data-id="${p.id}"><span class="e" style="background:${c[3]}22">${c[2]}</span>` +
+      `<span><span class="n">${esc(vpName(p))}</span><span class="m">${p.name ? c[1] + ' · ' : ''}km ${kmf(p.km)} · ${vpOffTxt(p)}` +
+      `${st.txt ? `<br><span class="${st.open === true ? 'oh-open' : st.open === false ? 'oh-closed' : ''}">${esc(st.txt)}</span>` : ''}</span></span>` +
+      `<span class="d">${kmf(Math.max(0, p.km - k0))}<small>km</small></span></button></li>`; }).join('') ||
+    `<li class="hint" style="padding:10px 0">Keine passenden Orte in den nächsten ${S.vp.ahead} km.</li>`;
+  $('vpMore').innerHTML = list.length > vpShown ? `<button type="button" id="vpMoreB">${Math.min(40, list.length - vpShown)} weitere zeigen</button>` : '';
+  vpMapUpdate();
+}
+$('vpMore').addEventListener('click', () => { vpShown += 40; vpRender(); });
+$('vpList').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b || !VP) return;
+  const p = VP[+b.dataset.id]; if (!vpMap) return;
+  $('vpMap').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  vpMap.setView([p.lat, p.lon], Math.max(vpMap.getZoom(), 15));
+  setTimeout(() => { vpMapUpdate(p.id); const m = vpMarkers[p.id]; if (m) m.openPopup(); }, 350); });
+
+// --- Karte (Leaflet, lokal mitgeliefert) ---
+let leafletP = null, vpMT = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  if (leafletP) return leafletP;
+  leafletP = new Promise((ok, bad) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'lib/leaflet.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'lib/leaflet.js'; js.onload = ok; js.onerror = bad; document.head.appendChild(js);
+  });
+  return leafletP;
+}
+const routePts = (k0, k1) => { const a = [], i0 = Math.max(0, Math.floor(k0 / STEP)), i1 = Math.min(N - 1, Math.ceil(k1 / STEP));
+  const st = Math.max(1, Math.round((i1 - i0) / 1500)); for (let i = i0; i <= i1; i += st) a.push([LAT[i] / 1e5, LON[i] / 1e5]); return a; };
+function vpInitMap() {
+  if (vpMap) { vpMap.invalidateSize(); return; }
+  loadLeaflet().then(() => {
+    if (vpMap) return;
+    vpMap = L.map('vpMap', { zoomControl: true, attributionControl: true, preferCanvas: false });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(vpMap);
+    L.polyline(routePts(0, DATA.total), { color: '#d7193c', weight: 3, opacity: .55 }).addTo(vpMap);
+    vpLayer = L.layerGroup().addTo(vpMap);
+    vpMap.on('moveend', () => { vpMapUpdate(); clearTimeout(vpMT); vpMT = setTimeout(vpLoad, 600); });
+    if (POS) vpMap.setView([POS.lat, POS.lon], 14); else vpFitAhead(true);
+    vpShowMe(); vpMapUpdate();
+  }).catch(() => { $('vpMapNote').textContent = 'Karte konnte nicht geladen werden. Liste unten geht trotzdem.'; });
+}
+function vpFitAhead(quiet) {
+  if (!vpMap) return;
+  const k0 = vpK0();
+  const pts = routePts(k0, k0 + S.vp.ahead);
+  if (POS) pts.push([POS.lat, POS.lon]);
+  vpMap.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 15, animate: !quiet });
+}
+function vpMapUpdate(force) {
+  if (!vpMap || !VP) return;
+  const k0 = vpK0();
+  if (vpRouteAhead) vpRouteAhead.remove();
+  vpRouteAhead = L.polyline(routePts(k0, k0 + S.vp.ahead), { color: '#d7193c', weight: 6, opacity: .9 }).addTo(vpMap);
+  vpLayer.clearLayers(); vpMarkers = {};
+  const z = vpMap.getZoom(), b = vpMap.getBounds().pad(0.1);
+  let pts, note = '';
+  if (z >= 12) {
+    pts = vpFiltered().filter(p => b.contains([p.lat, p.lon]));
+    if (pts.length > 400) { pts = pts.slice(0, 400); note = 'Viele Orte hier, näher heranzoomen.'; }
+  } else { pts = vpAheadList(); note = 'Herausgezoomt: nur die Orte der Vorausschau. Näher heranzoomen zeigt alle.'; }
+  if (force != null && !pts.some(p => p.id === force)) pts.push(VP[force]);
+  pts.forEach(p => {
+    const c = VPC[p.c], st = vpStatus(p);
+    const ico = L.divIcon({ className: '', html: `<div class="vpi" style="background:${c[3]}">${c[2]}</div>`, iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -14] });
+    const m = L.marker([p.lat, p.lon], { icon: ico, title: vpName(p) }).bindPopup(
+      `<b>${esc(vpName(p))}</b><br>${c[1]} · km ${kmf(p.km)} · ${vpOffTxt(p)}` +
+      (p.km >= k0 ? `<br>noch ${kmf(p.km - k0)} km` : '') + (st.txt ? `<br><span class="${st.open === true ? 'oh-open' : st.open === false ? 'oh-closed' : ''}">${esc(st.txt)}</span>` : '') +
+      (p.oh && p.c !== 0 ? `<br><small>${esc(p.oh)}</small>` : '') +
+      `<br><a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=bicycling" target="_blank" rel="noopener">Hinfahren (Karten-App)</a>`);
+    m.addTo(vpLayer); vpMarkers[p.id] = m;
+  });
+  $('vpMapNote').textContent = (POS ? `Du: blauer Punkt (${fmtClock(POS.t)}). ` : S.gps ? 'Warte auf GPS … ' : 'GPS ist aus: „Meine Position“ tippen. ') + note;
+}
+function vpShowMe() {
+  if (!vpMap || !POS) return;
+  const ll = [POS.lat, POS.lon];
+  if (!vpMe) {
+    vpAcc = L.circle(ll, { radius: POS.acc || 30, color: '#2f7fd8', weight: 1, fillOpacity: .12, interactive: false }).addTo(vpMap);
+    vpMe = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="vpme"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), zIndexOffset: 1000, title: 'Deine Position' }).addTo(vpMap);
+  } else { vpMe.setLatLng(ll); vpAcc.setLatLng(ll).setRadius(POS.acc || 30); }
+}
+function vpPos(p) { POS = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() }; vpShowMe(); }
+$('vpMe').addEventListener('click', () => {
+  if (!S.gps) gpsOn(true);
+  if (!navigator.geolocation) { $('vpMapNote').textContent = 'GPS gibt es hier nicht.'; return; }
+  $('vpMapNote').textContent = 'suche Position …';
+  navigator.geolocation.getCurrentPosition(p => { vpPos(p); if (vpMap) vpMap.setView([POS.lat, POS.lon], Math.max(vpMap.getZoom(), 14)); vpMapUpdate(); },
+    e => { $('vpMapNote').textContent = e.code === 1 ? 'GPS nicht erlaubt (Einstellungen des Handys)' : 'kein GPS-Empfang'; },
+    { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+});
+$('vpFit').addEventListener('click', () => vpFitAhead());
+
+// Sprachbefehl: „nächste Bäckerei“, „wo ist Wasser“, „nächste Tankstelle“
+function vpCommand(text) {
+  const t = text.toLowerCase();
+  if (!/n(ä|ae)chst|wo (ist|gibt)|wo kann|verpflegung/.test(t)) return false;
+  let ci = VPC.findIndex(c => c[4].test(t));
+  if (ci < 0 && !/verpflegung|essen|was zu/.test(t)) return false;
+  if (!VP) { show({ title: 'Verpflegung', big: '…', lines: ['Die Daten sind noch nicht geladen.'], speak: 'Die Daten sind noch nicht geladen.' }); return true; }
+  const k0 = vpK0();
+  const cand = VP.filter(p => (ci < 0 ? S.vp.cats.includes(VPC[p.c][0]) : p.c === ci) && p.off <= Math.max(S.vp.off, 150) && p.km >= k0 - 0.2);
+  const lab = ci < 0 ? 'Verpflegung' : VPC[ci][1];
+  if (!cand.length) { show({ title: `${lab} voraus`, big: '–', lines: ['Bis ins Ziel nichts gefunden.'], speak: `Keine ${lab} mehr gefunden.` }); return true; }
+  // die nächste; ist sie bei Ankunft zu, zusätzlich die nächste offene nennen
+  const p = cand[0], st = vpStatus(p), d = Math.max(0, p.km - k0);
+  const lines = [`${vpName(p)}, km ${kmf(p.km)}, ${vpOffTxt(p)}.`];
+  if (st.txt) lines.push(st.txt);
+  let sp = `${VPC[p.c][1]} in ${kmf(d)} Kilometern${p.name ? ': ' + p.name : ''}. ${st.open === false ? 'Bei Ankunft wohl geschlossen.' : st.open ? 'Bei Ankunft offen.' : ''}`;
+  if (st.open === false) { const q = cand.slice(1, 200).find(x => vpStatus(x).open === true);
+    if (q) { lines.push(`Nächste offene: ${vpName(q)}, in ${kmf(q.km - k0)} km (km ${kmf(q.km)}).`); sp += ` Die nächste offene in ${kmf(q.km - k0)} Kilometern.`; } }
+  lines.push('Alle Orte und die Karte im Reiter „Verpflegung“.');
+  show({ title: `${lab} voraus`, big: `in ${kmf(d)} km`, lines, speak: sp });
+  return true;
+}
+window.vpReady = true;
 
 // Bildschirm anlassen
 let lock = null;
