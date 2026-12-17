@@ -15,10 +15,11 @@ import json, math, re, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 MAX = 300          # Meter neben der Strecke
-CHUNK_KM = 100
+CHUNK_KM = 50
 ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
 ]
 CATS = ["wasser", "baeckerei", "metzgerei", "imbiss", "restaurant", "tankstelle", "supermarkt", "cafe", "friedhof"]
@@ -53,30 +54,40 @@ def category(t):
     return None
 
 
+def boxes(coords, per=20):
+    """Kleine Kästen je 5 km Strecke, 450 m Rand."""
+    out = []
+    for k in range(0, len(coords) - 1, per):
+        seg = coords[k:k + per + 1]
+        la = [a for a, _ in seg]; lo = [b for _, b in seg]
+        out.append((min(la) - 0.0042, min(lo) - 0.0066, max(la) + 0.0042, max(lo) + 0.0066))
+    return out
+
+
 def query(coords):
-    line = ",".join(f"{a:.5f},{b:.5f}" for a, b in coords)
-    ar = f"(around:{MAX},{line})"
-    q = f"""[out:json][timeout:300];
-(
-  nwr{ar}[amenity~"^(drinking_water|water_point|fast_food|restaurant|pub|biergarten|food_court|fuel|cafe|grave_yard)$"];
-  nwr{ar}[shop~"^(bakery|pastry|butcher|supermarket|convenience|general)$"];
-  node{ar}[man_made=water_tap];
-  node{ar}[natural=spring][drinking_water=yes];
-  way{ar}[landuse=cemetery];
-);
-out center tags;"""
+    st = []
+    for s_, w, n, e in boxes(coords):
+        b = f"({s_:.5f},{w:.5f},{n:.5f},{e:.5f})"
+        st += [f'nwr{b}[amenity~"^(drinking_water|water_point|fast_food|restaurant|pub|biergarten|food_court|fuel|cafe|grave_yard)$"];',
+               f'nwr{b}[shop~"^(bakery|pastry|butcher|supermarket|convenience|general)$"];',
+               f'node{b}[man_made=water_tap];', f'node{b}[natural=spring][drinking_water=yes];', f'way{b}[landuse=cemetery];']
+    q = "[out:json][timeout:180];\n(\n" + "\n".join(st) + "\n);\nout center tags;"
     data = urllib.parse.urlencode({"data": q}).encode()
     last = None
-    for attempt in range(6):
+    for attempt in range(8):
         url = ENDPOINTS[attempt % len(ENDPOINTS)]
         try:
             req = urllib.request.Request(url, data=data, headers={"User-Agent": "rtp-renn-pois/1.0 (github.com/christianmuck78/RTP-Renn)"})
-            with urllib.request.urlopen(req, timeout=360) as r:
-                return json.load(r)["elements"]
+            with urllib.request.urlopen(req, timeout=240) as r:
+                body = r.read()
+            try:
+                return json.loads(body)["elements"]
+            except Exception:
+                raise RuntimeError("keine JSON-Antwort: " + body[:200].decode("utf-8", "replace").replace("\n", " "))
         except Exception as e:  # noqa
             last = e
             print(f"  {url}: {e}, neuer Versuch", file=sys.stderr)
-            time.sleep(20 + 20 * attempt)
+            time.sleep(15 + 15 * attempt)
     raise SystemExit(f"Overpass nicht erreichbar: {last}")
 
 
@@ -92,7 +103,7 @@ def main():
         print(len(got), file=sys.stderr)
         for e in got:
             elems[(e["type"], e["id"])] = e
-        time.sleep(5)
+        time.sleep(3)
 
     # Abstand zu allen Routenpunkten; je Vorbeifahrt (zusammenhängender Lauf < MAX) ein Eintrag
     lat0 = sum(a for a, _ in route) / n
