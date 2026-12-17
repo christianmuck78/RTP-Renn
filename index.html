@@ -307,6 +307,12 @@ details.box summary{font-weight:600;cursor:pointer;min-height:32px}
       <p class="hint" style="margin:0">Im Testmodus läuft die Uhr ab der eingestellten Zeit weiter. Vor dem Rennen damit ausprobieren, vor dem Start Testmodus aus und „Verlauf löschen“.</p>
     </div>
   </details>
+  <details class="box" id="qBox">
+    <summary>Fragen auf der Hauptseite</summary>
+    <p class="hint">Nur angehakte Fragen erscheinen oben als Button. Per Sprache oder Eingabe gehen trotzdem alle.</p>
+    <div class="set" id="qSet" role="group" aria-label="Fragen auf der Hauptseite"></div>
+    <div class="row" style="margin-top:10px"><button type="button" id="qAll">Alle wieder einblenden</button></div>
+  </details>
   <details class="box"><summary>Als App installieren</summary><p class="hint">iPhone: in Safari öffnen, Teilen-Symbol, „Zum Home-Bildschirm“. Android: in Chrome öffnen, Menü, „App installieren“. Danach läuft die App auch ohne Netz. Jedes Handy rechnet für sich: km, Essen und Testmodus werden nicht zwischen euch geteilt.</p></details>
   <p class="foot">Grundlage: Rennplan (Start Sa 22.05. 10:00, Ziel Do 27.05. ca. 17:15, Zeitziel 22:00) und die geprüfte komoot-Route vom 17.12. (1.788 km, ca. 25.300 hm). Innerhalb einer Etappe verteilt sich die Planzeit nach Kilometern und Höhenmetern (1 hm zählt wie 23 m flach). Vorsprung wird am nächsten Schlafstopp zu Extra-Schlaf, Rückstand bleibt, weil der Schlaf nicht gekürzt wird.</p>
 </div>
@@ -835,7 +841,7 @@ if (typeof module !== 'undefined') module.exports = { mechKJ, tempAt, PACK_DEFAU
 {
 const $ = id => document.getElementById(id);
 const KEY = 'rtp-renn-app-v1';
-let S = { km: null, kmT: null, log: [], arrivals: {}, lastMeal: null, tts: true, gps: false, wake: false, test: { on: false, base: null, at: null } };
+let S = { km: null, kmT: null, log: [], arrivals: {}, lastMeal: null, tts: true, gps: false, wake: false, qHide: [], test: { on: false, base: null, at: null } };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const now = () => S.test.on && S.test.base ? S.test.base + (Date.now() - S.test.at) : Date.now();
@@ -853,8 +859,13 @@ const QS = [
   ['essen', 'Essen und Bilanz', 'zuletzt, KH, Defizit'],
   ['etappe', 'Hinweise zur Etappe', 'Läden, Schlüsselstellen'],
 ];
-$('grid').innerHTML = QS.map(([k, a, b]) => `<button type="button" data-q="${k}">${a}<small>${b}</small></button>`).join('') +
-''; 
+// Welche Fragen als Button erscheinen, wählt man unter „Fragen auf der Hauptseite“ (S.qHide: ausgeblendete; neue Fragen erscheinen von selbst)
+function buildGrid() {
+  const vis = QS.filter(([k]) => !S.qHide.includes(k));
+  $('grid').innerHTML = vis.map(([k, a, b]) => `<button type="button" data-q="${k}">${a}<small>${b}</small></button>`).join('')
+    || '<p class="hint">Alle Fragen sind ausgeblendet. Unten unter „Fragen auf der Hauptseite“ wieder einschalten, sprechen oder tippen geht trotzdem.</p>';
+}
+buildGrid();
 
 // Vorlesen
 let lastSpeak = '';
@@ -908,7 +919,7 @@ function run(text) {
   if (c.type !== 'km' && c.type !== 'menu' && foodCommand(text)) return;
   if (c.type === 'km') { setKm(c.km); show({ title: 'Kilometer gesetzt', big: 'km ' + kmi(S.km), lines: [`Position km ${kmf(S.km)} um ${fmtClock(S.kmT)}. ${answer('plan', state()).lines[0]}`], speak: `Kilometer ${kmi(S.km)}. ${answer('plan', state()).lines[0]}` }); }
   else if (c.type === 'ate') { setTab(S.me); say(`Was hast du gegessen? Antippen oder sagen, zum Beispiel zwei Gels.`); }
-  else if (c.type === 'menu') { $('grid').scrollIntoView({ block: 'start' }); $('grid').querySelector('button').focus(); say('Wähle eine Frage: Plan, Puffer, Schlafstopp, Stopp verlegen, Anstieg, Ziel, Licht, Wind, Essen oder Etappe.'); }
+  else if (c.type === 'menu') { $('grid').scrollIntoView({ block: 'start' }); const fb = $('grid').querySelector('button'); if (fb) fb.focus(); say('Wähle eine Frage: Plan, Puffer, Schlafstopp, Stopp verlegen, Anstieg, Ziel, Licht, Wind, Essen oder Etappe.'); }
   else if (c.type === 'q') ask(c.q);
   else { $('q').value = c.text; free(c.text); $('q').value = ''; }
 }
@@ -1069,6 +1080,11 @@ $('setKm').addEventListener('click', () => run('km ' + $('kmIn').value));
 $('kmIn').addEventListener('keydown', e => { if (e.key === 'Enter') run('km ' + $('kmIn').value); });
 $('tts').checked = S.tts; $('tts').addEventListener('change', e => { S.tts = e.target.checked; save(); if (!S.tts) hush(); });
 $('testOn').checked = S.test.on;
+const renderQSet = () => { $('qSet').innerHTML = QS.map(([k, a]) => `<label><input type="checkbox" data-qk="${k}"${S.qHide.includes(k) ? '' : ' checked'}> ${a}</label>`).join(''); };
+renderQSet();
+$('qSet').addEventListener('change', e => { const k = e.target.dataset.qk; if (!k) return;
+  S.qHide = S.qHide.filter(x => x !== k); if (!e.target.checked) S.qHide.push(k); save(); buildGrid(); });
+$('qAll').addEventListener('click', () => { S.qHide = []; save(); buildGrid(); renderQSet(); });
 if (S.test.base) { const d = new Date(S.test.base); $('testT').value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); }
 const applyTest = () => { S.test = { on: $('testOn').checked, base: $('testT').value ? new Date($('testT').value).getTime() : null, at: Date.now() }; save(); render(); };
 $('testOn').addEventListener('change', applyTest); $('testRace').addEventListener('click', () => { $('testOn').checked = true; applyTest(); });
