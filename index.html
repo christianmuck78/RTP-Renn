@@ -1576,15 +1576,24 @@ function vpEta(km) {
 // und für alle Streckenteile bis 50 km um den Kartenmittelpunkt. Zwischenspeicher 3 Tage auf dem Handy.
 const VP_MAX = 300, BLK = 20; // 20 Punkte à 0,25 km = 5 km
 const NB = Math.ceil((N - 1) / BLK);
-// Adresse aus OSM-Tags: „Straße 12, 12345 Ort“ (so viel, wie da ist)
-function osmAddr(t) {
+// Adresse aus OSM-Tags: „Straße 12, 12345 Ort“ (so viel, wie da ist).
+// Fehlt der Ort, kommt der nächstgelegene Ortsname dazu (near), damit Google den Laden im richtigen Dorf findet.
+function osmAddr(t, near = '') {
   const st = [t['addr:street'] || t['addr:place'] || '', t['addr:housenumber'] || ''].join(' ').trim();
-  const town = [t['addr:postcode'] || '', t['addr:city'] || (t['addr:street'] ? t['addr:place'] || '' : '')].join(' ').trim();
+  const town = [t['addr:postcode'] || '', t['addr:city'] || (t['addr:street'] ? t['addr:place'] || '' : '') || near].join(' ').trim();
   return [st, town].filter(Boolean).join(', ');
+}
+// Ortsnamen aus OSM (place=city/town/village/hamlet) -> [Name, lat, lon, Gewicht]; Weiler zählen dreifach so weit weg
+const PLACE_W = { city: 1, town: 1, village: 1, hamlet: 3 };
+const osmPlace = (t, la, lo) => t && t.name && PLACE_W[t.place] ? [t.name, la, lo, PLACE_W[t.place]] : null;
+function nearTown(places, la, lo, max = 5000) {
+  let best = '', bd = Infinity; const cl = Math.cos(la * Math.PI / 180);
+  places.forEach(([nm, pa, po, w]) => { const d = Math.hypot(pa - la, (po - lo) * cl) * 111195; if (d <= max && d * w < bd) { bd = d * w; best = nm; } });
+  return best;
 }
 const OVP = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 let ovpBest = 0; // zuletzt funktionierender Server zuerst
-const VPKEY = 'rtp-renn-vp-cache';
+const VPKEY = 'rtp-renn-vp-cache-2'; try { localStorage.removeItem('rtp-renn-vp-cache'); } catch (e) {} // -2: Ortsname für Läden ohne Adresse
 let vpCache = {}; try { vpCache = JSON.parse(localStorage.getItem(VPKEY) || '{}'); } catch (e) {}
 const vpCacheOk = b => vpCache[b] && Date.now() - vpCache[b].t < 3 * 24 * H;
 let vpBusy = false, vpErr = '', vpWant = null, vpRetry = null;
@@ -1613,7 +1622,8 @@ function vpBox(b) {
   return `(${(s - 0.0042).toFixed(5)},${(w - 0.0066).toFixed(5)},${(n + 0.0042).toFixed(5)},${(e + 0.0066).toFixed(5)})`;
 }
 async function vpFetch(blocks) {
-  const st = blocks.map(vpBox).map(b => `nwr${b}[amenity~"^(drinking_water|water_point|fast_food|restaurant|pub|biergarten|food_court|fuel|cafe|grave_yard)$"];nwr${b}[shop~"^(bakery|pastry|butcher|supermarket|convenience|general)$"];node${b}[man_made=water_tap];node${b}[natural=spring][drinking_water=yes];way${b}[landuse=cemetery];`);
+  const st = blocks.map(vpBox).map(b => `nwr${b}[amenity~"^(drinking_water|water_point|fast_food|restaurant|pub|biergarten|food_court|fuel|cafe|grave_yard)$"];nwr${b}[shop~"^(bakery|pastry|butcher|supermarket|convenience|general)$"];node${b}[man_made=water_tap];node${b}[natural=spring][drinking_water=yes];way${b}[landuse=cemetery];`)
+    .concat(blocks.map(b => { const [s, w, n, e] = vpBox(b).slice(1, -1).split(',').map(Number); return `node(${[s - 0.03, w - 0.045, n + 0.03, e + 0.045].map(x => x.toFixed(5)).join(',')})[place~"^(city|town|village|hamlet)$"][name];`; }));
   const q = `[out:json][timeout:60];(${st.join('')});out center tags;`;
   let last;
   for (let k = 0; k < OVP.length; k++) {
@@ -1685,10 +1695,10 @@ async function vpLoad() {
   try {
     for (let k = 0; k < miss.length; k += 8) {
       const part = miss.slice(k, k + 8), els = await vpFetch(part);
-      const got = [];
+      const got = [], places = els.map(e => osmPlace(e.tags, e.lat, e.lon)).filter(Boolean);
       els.forEach(e => { const t = e.tags || {}, c = vpCat(t); if (c < 0) return;
         const la = e.lat ?? (e.center && e.center.lat), lo = e.lon ?? (e.center && e.center.lon); if (la == null) return;
-        got.push([e.type[0] + e.id, la, lo, c, t.name || t.brand || t.operator || '', c === 0 && t.seasonal ? 'saisonal: ' + t.seasonal : (t.opening_hours || ''), osmAddr(t)]); });
+        got.push([e.type[0] + e.id, la, lo, c, t.name || t.brand || t.operator || '', c === 0 && t.seasonal ? 'saisonal: ' + t.seasonal : (t.opening_hours || ''), osmAddr(t, nearTown(places, la, lo))]); });
       const t = Date.now();
       part.forEach(b => { vpCache[b] = { t, e: [] }; });
       // Orte beim ersten Block der Abfrage speichern; die Blöcke einer Abfrage werden nur gemeinsam gelöscht
@@ -1732,14 +1742,16 @@ function vpAheadList() {
 }
 const vpName = p => p.name || VPC[p.c][1];
 // Google-Maps-Ortskarte (Öffnungszeiten, Bewertungen) so genau wie möglich:
-// - mit Namen: Name plus Adresse aus OSM (Straße, PLZ, Ort), ohne Adresse Name plus Koordinaten
-// - ohne Namen (z. B. Wasserstelle): Stecknadel genau auf der Koordinate statt einer Suche nach der Art
+// - mit Namen: Name plus Adresse aus OSM (Straße, PLZ, Ort; fehlt der Ort, der nächste Ortsname).
+//   Google sucht sonst rund um den eigenen GPS-Standort und zeigt bei Ketten (Netto, Coop) die falschen Märkte;
+//   Koordinaten im Suchtext oder im Kartenausschnitt (@lat,lon) beachtet Google dabei nicht.
+// - ohne Namen oder ohne jeden Ortsbezug: Stecknadel genau auf der Koordinate
 // Android: geo-Link, die Maps-App sucht dann rund um den Ort statt um den eigenen Standort.
 const IS_ANDROID = /Android/i.test(navigator.userAgent);
 function vpPlaceUrl(p) {
-  const ll = `${p.lat},${p.lon}`, q = p.name ? [p.name, p.addr].filter(Boolean).join(', ') : '';
+  const ll = `${p.lat},${p.lon}`, q = p.name && p.addr ? `${p.name}, ${p.addr}` : '';
   if (IS_ANDROID) return q ? `geo:${ll}?z=18&q=${encodeURIComponent(q)}` : `geo:${ll}?q=${encodeURIComponent(`${ll}(${vpName(p)})`)}`;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(!q ? ll : p.addr ? q : `${q} ${ll}`)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q || ll)}`;
 }
 const vpOffTxt = p => p.off < 25 ? 'direkt an der Strecke' : `${Math.round(p.off / 10) * 10} m neben der Strecke`;
 function vpStatus(p) {
